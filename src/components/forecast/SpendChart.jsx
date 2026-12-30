@@ -97,8 +97,11 @@ export default function SpendChart({ company, period, result, usual, range, budg
                 />
                 <span className="start-tip" role="tooltip">
                   <b>Starting in {monthLabel(point.month)}</b>
-                  {starts.map((start) => (
-                    <span key={start}>{start}</span>
+                  {starts.map(({ type, change }) => (
+                    <span key={change} className="start-item">
+                      <small>{type}</small>
+                      {change}
+                    </span>
                   ))}
                 </span>
               </div>
@@ -280,4 +283,5 @@ function AxisLabels({ ticks }) {
 }
 
 /** "Starting in April 2027: Customer outreach, a new agent. Sales: 100 people added by June." */
-const startText = (starts, month) => `Starting in ${monthLabel(month)}: ${starts.join('. ')}.`;
+const startText = (starts, month) =>
+  `Starting in ${monthLabel(month)}: ${starts.map(({ type, change }) => `${type}, ${change}`).join('. ')}.`;

@@ -150,11 +150,8 @@ export default function ChangeForm(props) {
             onSave(
               items.map(({ isEdited, ...item }) => ({
                 ...item,
-                // Someone's own words stay until they no longer match.
-                text:
-                  item.text && !isEdited && props.items.length === 1
-                    ? item.text
-                    : describe(company, base, item),
+                // Saved in the page's own words, so every change reads the same way.
+                text: describe(company, base, item),
               })),
             )
           }

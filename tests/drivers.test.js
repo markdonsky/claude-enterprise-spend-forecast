@@ -26,9 +26,9 @@ describe('What’s driving growth', () => {
 
   it('lists the largest prediction first, and each of your changes by name', () => {
     expect(drivers.history.rows[0].label).toBe('Agents doing more work');
-    expect(drivers.yours.rows.map(({ title }) => title)).toEqual([
-      'Sales: 100 people added by June',
-      'Customer outreach starts in April 2027',
+    expect(drivers.yours.rows.map(({ type, change, when }) => [type, change, when])).toEqual([
+      ['New people', 'Sales: 100 people', 'Gradually, by June 2027'],
+      ['New agent', 'Customer outreach: 5,000 customers per month', 'From April 2027'],
     ]);
   });
 
@@ -57,7 +57,14 @@ describe('Why each month changes', () => {
 
   it('marks each change you added in the month it starts', () => {
     const starts = Object.values(reasons).flatMap(({ starts }) => starts);
-    expect(starts).toEqual(['Sales: 100 people added by June', 'Customer outreach, a new agent']);
+    expect(starts).toEqual([
+      { type: 'New people', change: 'Sales: 100 people', when: 'Gradually, by June 2027' },
+      {
+        type: 'New agent',
+        change: 'Customer outreach: 5,000 customers per month',
+        when: 'From April 2027',
+      },
+    ]);
   });
 });
 

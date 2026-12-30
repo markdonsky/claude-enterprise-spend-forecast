@@ -511,6 +511,61 @@
   min-width: 52px;
   white-space: nowrap;
 }
+.yours-head,
+.driver.yours > button:first-child {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 190px 96px;
+  gap: 16px;
+  align-items: baseline;
+}
+.yours-head {
+  margin-right: 68px; /* the Remove column */
+  padding: 0 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.yours-head > span,
+.yours-type,
+.yours-change,
+.yours-when {
+  justify-self: start;
+  text-align: left;
+}
+.driver.yours > button:first-child > span:last-child {
+  justify-self: end;
+  text-align: right;
+}
+.yours-type {
+  color: var(--muted);
+  font-size: 13px;
+}
+.yours-when {
+  color: var(--muted);
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .yours-head {
+    display: none;
+  }
+  .driver.yours > button:first-child {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .yours-type,
+  .yours-when {
+    grid-column: 1;
+  }
+  .yours-change {
+    grid-row: 2;
+  }
+  .yours-when {
+    grid-row: 3;
+  }
+  .driver.yours > button:first-child > span:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
 .drivers-empty {
   padding: 4px 10px;
 }

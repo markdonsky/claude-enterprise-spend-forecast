@@ -6,7 +6,6 @@ import Calc from '../shared/Calc.jsx';
 import { dollars, signedDollars } from '../../lib/format.js';
 import { difference } from '../../model/explain.js';
 import { restoreEdit, undoEdits } from '../../model/drivers.js';
-import { describe } from '../../model/planned.js';
 
 const shown = (amount) => (Math.abs(amount) < 0.5 ? dollars(0) : signedDollars(amount));
 
@@ -19,7 +18,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
   const [removed, setRemoved] = useState([]); // [{ id, title, before, after }]
   if (!drivers) return null;
   const { history, yours, total } = drivers;
-  const remove = ({ id, title, undo }) => {
+  const remove = ({ id, type, change, undo }) => {
     setRemoved([
       ...removed.filter((item) => item.id !== id),
       { id, title, before: plan, after: undo },
@@ -98,16 +97,22 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
           None yet. Add a change you expect, such as new hires, a busy month, or a new agent.
         </p>
       )}
+      {yours.rows.length > 0 && (
+        <div className="yours-head" aria-hidden="true">
+          <span>Type</span>
+          <span>Change</span>
+          <span>When</span>
+          <span />
+        </div>
+      )}
       {yours.rows.map((edit) => {
-        const { id, title, item, amount, undo } = edit;
-        const summary = item && describe(company, undo, item);
+        const { id, title, type, change, when, amount } = edit;
         return (
-          <div key={id} className="driver">
+          <div key={id} className="driver yours">
             <button type="button" onClick={() => openChange(edit)}>
-              <span>
-                {title}
-                {summary && summary !== title && <small>{summary}</small>}
-              </span>
+              <span className="yours-type">{type}</span>
+              <span className="yours-change">{change}</span>
+              <span className="yours-when">{when}</span>
               <span>
                 <Calc quiet of={{ lines: [], note: YOURS_NOTE }}>
                   {shown(amount)}

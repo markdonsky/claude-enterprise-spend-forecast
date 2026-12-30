@@ -450,7 +450,18 @@ td input[type='text'] {
   display: block;
 }
 .start-tip b {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
+}
+.start-tip .start-item {
+  padding: 4px 0;
+  border-top: 1px solid color-mix(in srgb, var(--inverse) 20%, transparent);
+}
+.start-tip .start-item small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.7;
 }
 .start-flag:hover + .start-tip,
 .start-flag:focus-visible + .start-tip {

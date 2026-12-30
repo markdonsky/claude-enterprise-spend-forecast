@@ -3,7 +3,8 @@
 import { count, plural } from '../lib/format.js';
 import { sum } from '../lib/math.js';
 import { spendInMonth } from './actuals.js';
-import { newAgentsNote } from './agentPlan.js';
+import { agentInfo, newAgentsNote } from './agentPlan.js';
+import { describe as describeItem, kindOf } from './planned.js';
 import { rate } from './breakdown.js';
 import { listChanges, listEffects } from './changes.js';
 import { EVERYONE } from './constants.js';
@@ -11,7 +12,7 @@ import { growthRate, setGrowth } from './growth.js';
 import { forecast } from './forecast.js';
 import { listEdits } from './edits.js';
 import { usersAdded } from './people.js';
-import { monthLabel, monthName, totalFor } from './time.js';
+import { monthLabel, monthName, rangeLabel, totalFor } from './time.js';
 
 /** "More Opus: 41% → 44%", from "Models: Fable 7% → 8%, Opus 41% → 44%, …": the model that gained the most. */
 function modelNote(title) {
@@ -140,6 +141,65 @@ export function undoEdits(company, plan, ids) {
   return next;
 }
 
+const TYPES = {
+  add: 'New people',
+  newGroup: 'New group',
+  agent: 'New agent',
+  times: 'Usage',
+  work: 'Agent work',
+  models: 'Models',
+  model: 'Agent model',
+  cost: 'Agent cost',
+};
+
+/** A change someone added, in the same three parts every time: { type, change, when }. */
+export function structure(company, plan, { id, title, item, undo }) {
+  const [, last] = plan.span;
+  if (id.startsWith('users ')) {
+    const name = id.slice(6);
+    const { add, start, by } = plan.users[name];
+    return {
+      type: add < 0 ? 'Fewer people' : 'New people',
+      change: `${name}: ${plural(Math.abs(add), 'person', 'people')}`,
+      when: start == null ? `Gradually, by ${monthLabel(by ?? last)}` : `From ${monthLabel(start)}`,
+    };
+  }
+  if (id.startsWith('new ')) {
+    const name = id.slice(4);
+    const { start, end, tasks } = plan.agents[name];
+    const { items } = agentInfo(company, plan, name);
+    return {
+      type: 'New agent',
+      change: `${name}: ${count(tasks)} ${items} per month`,
+      when: end == null ? `From ${monthLabel(start)}` : rangeLabel(start, end),
+    };
+  }
+  if (item) {
+    const kind = kindOf(item);
+    const to = item.to ?? last;
+    // People who join stay, so they're from a month on, unless they leave before the end.
+    const when =
+      item.from == null
+        ? ''
+        : kind === 'add' && to >= last
+          ? `From ${monthLabel(item.from)}`
+          : rangeLabel(item.from, to);
+    const words = describeItem(company, undo, item);
+    const change =
+      kind === 'add'
+        ? `${item.about?.name ?? item.newGroup?.name}: ${plural(Math.abs(item.add), 'person', 'people')}`
+        : kind === 'agent'
+          ? words.replace(/ (starts in|runs) [^:]+:/, ':')
+          : words.replace(`, ${when}`, '').replace(/ starts in [A-Z][a-z]+ \d{4}/, '');
+    return {
+      type: kind === 'add' && item.add < 0 ? 'Fewer people' : (TYPES[kind] ?? 'Change'),
+      change,
+      when,
+    };
+  }
+  return { type: 'Change', change: title, when: '' };
+}
+
 /**
  * The changes someone added, undone one at a time, newest plan first: { steps: [{ edit, months }], without, rest }.
  * Each step's months are what that change adds in each month, measured on top of the changes after it, so the steps
@@ -178,6 +238,7 @@ export function growthDrivers(company, plan, result, weights) {
   const { steps, without, rest } = additions(company, plan);
   const yours = steps.map(({ edit, months: effect }) => ({
     ...edit,
+    ...structure(company, plan, edit),
     amount: totalFor(effect, weights),
   }));
   const before = totalFor(rest.total, weights);
@@ -218,7 +279,7 @@ export function growthDrivers(company, plan, result, weights) {
       rows.splice(rows.findIndex(({ id }) => id === 'cost-per-run') >>> 0, 0, row);
     }
     if (!row) {
-      yours.push({ ...edit, amount: 0 });
+      yours.push({ ...edit, ...structure(company, plan, edit), amount: 0 });
       continue;
     }
     row.adjusted ??= { titles: [], ids: [] };
@@ -262,10 +323,6 @@ const REASONS = {
 const SMALLEST = 500; // a reason smaller than this isn't worth a line
 const MOST = 3;
 
-/** What a marker on the chart calls a change: "Customer outreach, a new agent", or the change's own title. */
-const markerLabel = ({ id, title }) =>
-  id.startsWith('new ') ? `${id.slice(4)}, a new agent` : title;
-
 /**
  * Why each forecast month differs from the month before, in the same two groups as growthDrivers:
  * { [month]: { change, history: { total, reasons }, yours: { total, reasons }, starts } }. Reasons are
@@ -292,7 +349,10 @@ export function monthReasons(company, plan, result) {
         .filter(({ amount }) => Math.abs(amount) >= smallest)
         .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
         .slice(0, MOST);
-    const mine = steps.map(({ edit, months }) => ({ label: edit.title, amount: step(months) }));
+    const mine = steps.map(({ edit, months }) => ({
+      label: structure(company, plan, edit).change,
+      amount: step(months),
+    }));
     const previous =
       month - 1 > lastActual ? result.total[month - 1] : spendInMonth(company.past.at(-1));
     const change = result.total[month] - previous;
@@ -309,7 +369,7 @@ export function monthReasons(company, plan, result) {
       yours: { total: yoursTotal, reasons: biggest(mine, 0.5) },
       starts: steps
         .filter(({ months }) => first(months) === month)
-        .map(({ edit }) => markerLabel(edit)),
+        .map(({ edit }) => structure(company, plan, edit)),
     };
   }
   return out;
