@@ -130,7 +130,7 @@ const versus = (gap) =>
     : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} its budget`;
 
 /** One line in the card: Now or Next, what it's about, and where to go. */
-const Step = ({ when, name, label, action, onOpen, children }) => (
+const Step = ({ when, name, label, action, onOpen, also, children }) => (
   <div className="next-step">
     <dt>{when}</dt>
     <dd>
@@ -140,6 +140,11 @@ const Step = ({ when, name, label, action, onOpen, children }) => (
       <button type="button" className="link" aria-label={label} onClick={onOpen}>
         {action} <span aria-hidden="true">→</span>
       </button>
+      {also && (
+        <button type="button" className="link" aria-label={also.label} onClick={also.onOpen}>
+          {also.action}
+        </button>
+      )}
     </dd>
   </div>
 );
@@ -164,6 +169,11 @@ function Next({ rows, onOpen, onNew }) {
               action="Track spend"
               label={`Track ${current.item.name} spend`}
               onOpen={() => onOpen(current.item.id, 'track')}
+              also={{
+                action: 'Open forecast',
+                label: `Open the ${current.item.name} forecast`,
+                onOpen: () => onOpen(current.item.id, 'forecast'),
+              }}
             >
               {current.stage.done} of {current.stage.total} months in, expected to end{' '}
               <Calc
@@ -180,6 +190,11 @@ function Next({ rows, onOpen, onNew }) {
               action="Review budget"
               label={`Review the ${next.item.name} budget`}
               onOpen={() => onOpen(next.item.id, 'budget')}
+              also={{
+                action: 'Open forecast',
+                label: `Open the ${next.item.name} forecast`,
+                onOpen: () => onOpen(next.item.id, 'forecast'),
+              }}
             >
               {next.item.budget
                 ? 'budget not approved yet'

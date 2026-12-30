@@ -1286,3 +1286,8 @@ dialog.about-dialog {
 .breakdown-note {
   margin: 2px 0 0;
 }
+.next-step .link + .link {
+  margin-left: 16px;
+  color: var(--muted);
+  font-weight: 400;
+}
