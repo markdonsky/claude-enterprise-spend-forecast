@@ -96,7 +96,7 @@ export default function App({ saved }) {
       <PrototypeBar
         openId={openId}
         onView={(id) => show(id, {})}
-        onReset={() => setAll({ ...startingPoint(), openId })}
+        onReset={() => setAll(startingPoint())}
       />
       {isHome ? (
         <div className="app">
