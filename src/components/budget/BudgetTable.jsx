@@ -63,7 +63,14 @@ export default function BudgetTable({
   return (
     <section className="card" aria-label="Budget breakdown">
       <div className="row">
-        <h2>Budget breakdown</h2>
+        <div>
+          <h2>Budget breakdown</h2>
+          <p className="muted small breakdown-note">
+            {onPart
+              ? `Split from the ${dollars(budget.amount)} budget. It changes with your buffer.`
+              : `Split from the approved ${dollars(budget.amount)} budget.`}
+          </p>
+        </div>
         <div className="fields">
           {onReset && (
             <button type="button" className="link" onClick={onReset}>

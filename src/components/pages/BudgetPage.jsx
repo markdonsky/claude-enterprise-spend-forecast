@@ -255,6 +255,7 @@ function Buffer({ budget, range, onChoose, onAmount }) {
   return (
     <div className="buffer-choice num">
       <h3>How much buffer do you want?</h3>
+      <p className="muted">This sets the budget and the chart above, and the breakdown below.</p>
       {range.tests?.length > 0 && (
         <p className="muted">
           The forecast’s high estimate is{' '}
