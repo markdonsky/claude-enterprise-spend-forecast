@@ -1,0 +1,414 @@
+// One agent's settings. A new agent and an active one have the same ones, in the same order: how much work,
+// when it starts, then what it costs. Everything has a value already, so someone who isn't sure can leave it.
+import Calc from '../shared/Calc.jsx';
+import { agentRange } from '../../model/explain.js';
+import { useMemo, useState } from 'react';
+import { costSource } from '../../data/costSources.js';
+import { departmentOf } from '../../data/companies.js';
+import {
+  count,
+  dollars,
+  dollarsAndCents,
+  exactDollars,
+  plural,
+  roundEstimate,
+} from '../../lib/format.js';
+import { SHARED } from '../../model/budgets.js';
+import { MODELS } from '../../model/constants.js';
+import { withoutExpected } from '../../model/expected.js';
+import { averageOver, forecastAgent } from '../../model/forecast.js';
+import {
+  agentCost,
+  agentInfo,
+  clearWork,
+  removeNewAgent,
+  renameNewAgent,
+  setAgentCost,
+  setAgentDates,
+  setAgentModel,
+  setMaxWork,
+  setNewAgent,
+  setPace,
+  setSwitched,
+  setWork,
+  jumpIn,
+} from '../../model/agentPlan.js';
+import { monthsOf, openSpan } from '../../model/plan.js';
+import { agentSpendRange } from '../../model/range.js';
+import {
+  historyLabel,
+  monthLabel,
+  monthsBetween,
+  periodName,
+  rangeLabel,
+  totalFor,
+  monthName,
+} from '../../model/time.js';
+import { agentCostRecord, agentTrendRecord } from '../../model/records.js';
+import { beyondForecast } from '../shared/Adoption.jsx';
+import AgentRamp from '../shared/AgentRamp.jsx';
+import ChangeDates from '../changes/ChangeDates.jsx';
+import { CostQuestion } from './CostQuestion.jsx';
+import { ChooseOrEnter, Exact, GrowthField } from '../shared/Choose.jsx';
+import { AboutAgent } from '../shared/AboutBenchmarks.jsx';
+import AgentWork from '../shared/AgentWork.jsx';
+import { SourceNote } from '../shared/Source.jsx';
+import { NumberField, Segmented } from '../shared/ui.jsx';
+
+export default function AgentSettings({ company, plan, period, weights, name, onPlan, onRemove }) {
+  const [open, setOpen] = useState(false);
+  const info = agentInfo(company, plan, name);
+  const { isNew, item, items, startedWith } = info;
+  const span = openSpan(company, plan);
+  const start = isNew ? Math.max(span[0], plan.agents[name].start) : span[0];
+  const end = Math.min(span[1], (isNew && plan.agents[name].end) ?? span[1]);
+  const months = end - start + 1;
+  const averageWork = (some) =>
+    Math.round(
+      averageOver(forecastAgent(company, withoutExpected(some), name).tasks, [start, end]),
+    );
+  const [work, trend, spend] = useMemo(
+    () => [
+      averageWork(plan),
+      isNew ? null : averageWork(clearWork(plan, [name])),
+      totalFor(forecastAgent(company, plan, name).total, weights),
+    ],
+    [company, plan, name, weights],
+  );
+  const cost = agentCost(company, plan, name);
+  // On a different model, or while it still uses an example, the cost isn't its own average.
+  const hasOwnCost =
+    !isNew && plan.agentModels[name] == null && !(startedWith && !plan.switched[name]);
+  // A new cost or model can apply to some of the months.
+  const dates = plan.agentDates?.[name];
+  const isRepriced = plan.agentCosts[name] != null || plan.agentModels[name] != null;
+  const changeMonths = monthsOf(company, plan, dates);
+  const usualCost =
+    dates &&
+    agentCost(
+      company,
+      setAgentCost(setAgentModel(company, plan, name, info.model), name, null),
+      name,
+    );
+  // Months of this forecast that are already complete.
+  const spent = isNew
+    ? 0
+    : company.past
+        .slice(plan.span[0] + 12)
+        .reduce((total, { agents }) => total + (agents[name]?.cost ?? 0), 0);
+  const source = costSource(company, plan, name);
+  const trendData = !isNew && { ...agentTrendRecord(company, name), items };
+  const setVolume = (value) => onPlan(setWork(plan, name, value));
+  /** The work in each month of the recent trend, which the number on the button averages. */
+  const trendParts = () => {
+    const { tasks } = forecastAgent(company, withoutExpected(clearWork(plan, [name])), name);
+    const all = monthsBetween(start, end);
+    const shown = all.length > 8 ? [all[0], all.at(-1)] : all;
+    return {
+      lines: shown.map((month) => ({ label: monthLabel(month), value: count(tasks[month]) })),
+      label: `Average over ${plural(all.length, 'month')}`,
+      result: count(trend),
+      note: `${monthLabel(company.lastActual)} was ${count(info.tasks)}.`,
+    };
+  };
+  const costParts = () => {
+    const { total, range } = agentCostRecord(company, name);
+    return {
+      lines: [
+        { label: `Cost, ${range}`, value: total.cost },
+        { label: `${items[0].toUpperCase()}${items.slice(1)}`, value: count(total.amount) },
+      ],
+      label: `Cost ÷ ${items}`,
+      result: dollarsAndCents(total.cost / total.amount),
+    };
+  };
+  const levels = !isNew && [
+    {
+      id: 'trend',
+      title: (
+        <Calc quiet of={trendParts}>
+          Recent trend: {count(trend)}
+        </Calc>
+      ),
+    },
+    { id: info.tasks, title: `No change: ${count(info.tasks)}` },
+  ];
+  const pace = plan.pace?.[name];
+  const jump = plan.work[name] == null && pace == null && jumpIn(company, name);
+  const volume = pace != null ? 'custom' : (plan.work[name] ?? 'trend');
+  const buildUp = (isNew && plan.agents[name].buildUp) || 1;
+  const grows = isNew && Boolean(plan.agents[name].growth);
+  const most = plan.most[name] !== undefined ? plan.most[name] : usualMost(company, plan, name);
+  const teams = [...new Set(company.groupNames.map(departmentOf))];
+  const title = `${items[0].toUpperCase()}${items.slice(1)} per month`;
+  return (
+    <div className="agent-settings">
+      {isNew ? (
+        <>
+          <AgentWork {...{ company, plan, name, onPlan }} />
+          <AgentRamp {...{ company, plan, name, onPlan }} last={end} />
+          <AboutAgent {...{ company, plan, name }} />
+        </>
+      ) : (
+        <ChooseOrEnter
+          label={title}
+          options={levels}
+          value={volume}
+          onChange={(id) =>
+            id === 'trend' ? onPlan(clearWork(plan, [name])) : setVolume(Number(id))
+          }
+          resetLabel="Reset to recent trend"
+          fields={
+            <>
+              <Exact
+                title={title}
+                label={`${title}, custom amount`}
+                value={work}
+                onChange={(value) => setVolume(Math.round(value))}
+              />
+              <GrowthField
+                title="Or growth per month"
+                placeholder="0%"
+                value={pace ?? null}
+                onEmpty={() => onPlan(clearWork(plan, [name]))}
+                onChange={(rate) => onPlan(setPace(plan, name, rate))}
+              />
+            </>
+          }
+        >
+          <SourceNote
+            kind="actual"
+            text={`${count(info.tasks)} in ${monthLabel(company.lastActual)}. “Recent trend” continues the trend from ${trendData.range}.`}
+            data={trendData}
+          />
+        </ChooseOrEnter>
+      )}
+      {isNew && (
+        <ChangeDates
+          span={span}
+          from={start}
+          to={end}
+          onChange={({ from, to }) =>
+            onPlan(setNewAgent(plan, name, { start: from, end: to >= span[1] ? null : to }))
+          }
+        />
+      )}
+      <CostQuestion {...{ company, plan, name, onPlan }} />
+      {!isNew && (
+        <ChooseOrEnter
+          label={`Cost per ${item}`}
+          options={[
+            {
+              id: 'usual',
+              title: (
+                <Calc quiet of={hasOwnCost && costParts}>
+                  {plan.agentModels[name] == null ? 'Recent average' : 'Estimate'}:{' '}
+                  {dollarsAndCents(agentCost(company, setAgentCost(plan, name, null), name))}
+                </Calc>
+              ),
+            },
+          ]}
+          value={plan.agentCosts[name] == null ? 'usual' : 'custom'}
+          onChange={() => onPlan(setAgentCost(plan, name, null))}
+          resetLabel="Reset"
+          fields={
+            <Exact
+              title={`Cost per ${item}`}
+              label={`Cost per ${item}, custom amount`}
+              value={cost}
+              format={exactDollars}
+              onChange={(value) => onPlan(setAgentCost(plan, name, value))}
+            />
+          }
+        />
+      )}
+      <button
+        type="button"
+        className="link more-options"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Fewer options' : 'More options'}
+      </button>
+      {open && (
+        <div className="new-agent-fields">
+          <label className="stacked">
+            Monthly maximum
+            <NumberField
+              waitUntilDone
+              placeholder="None"
+              value={most}
+              format={(value) => (value == null ? '' : count(value))}
+              onEmpty={() => onPlan(setMaxWork(plan, name, null))}
+              onChange={(value) => onPlan(setMaxWork(plan, name, value))}
+            />
+          </label>
+          {info.model != null && (
+            <label className="stacked">
+              Model
+              <select
+                value={plan.agentModels[name] ?? info.model}
+                onChange={(event) =>
+                  onPlan(setAgentModel(company, plan, name, Number(event.target.value)))
+                }
+              >
+                {MODELS.map(({ short }, i) => (
+                  <option key={short} value={i}>
+                    {short}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!isNew && isRepriced && (
+            <div className="agent-dates">
+              <ChangeDates
+                span={span}
+                from={changeMonths[0]}
+                to={changeMonths[1]}
+                onChange={({ from, to }) => onPlan(setAgentDates(company, plan, name, [from, to]))}
+              />
+              <p className="muted">The new cost applies to {rangeLabel(...changeMonths)}.</p>
+            </div>
+          )}
+          {isNew && teams.length > 0 && (
+            <label className="stacked">
+              Group
+              <select
+                value={info.department ?? ''}
+                onChange={(event) =>
+                  onPlan(setNewAgent(plan, name, { department: event.target.value || null }))
+                }
+              >
+                {teams.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+                <option value="">{SHARED}</option>
+              </select>
+            </label>
+          )}
+          {isNew && <NameField {...{ company, plan, name, onPlan }} />}
+          {startedWith && (
+            <div className="stacked">
+              Cost basis
+              <Segmented
+                label="Cost basis"
+                options={[
+                  { id: 'example', label: `Estimate: ${dollarsAndCents(startedWith)}` },
+                  { id: 'own', label: `Actual: ${dollarsAndCents(info.costPerTask)}` },
+                ]}
+                value={plan.switched[name] ? 'own' : 'example'}
+                onChange={(id) =>
+                  onPlan(setSwitched(setAgentCost(plan, name, null), name, id === 'own'))
+                }
+              />
+            </div>
+          )}
+        </div>
+      )}
+      <div className="outcome num" aria-live="polite">
+        <p>
+          {count(work)} {items}{' '}
+          {buildUp > 1 || grows || pace != null ? 'per month on average ' : ''}×{' '}
+          {dates
+            ? `${dollarsAndCents(cost)} each from ${rangeLabel(...changeMonths)}, and ${dollarsAndCents(usualCost)} each in other months`
+            : `${dollarsAndCents(cost)} each × ${plural(months, 'month')}`}
+          {spent > 0 && `, plus ${dollars(spent)} of actual spend so far`}
+        </p>
+        {buildUp > 1 && (
+          <p>
+            {beyondForecast({ start, months: buildUp, last: end }) ??
+              `Ramps up to ${count(plan.agents[name].tasks)} per month by ${monthLabel(start + buildUp - 1)}.`}
+          </p>
+        )}
+        {jump && (
+          <p>
+            It did {count(jump.to)} {items} in {monthName(company.lastActual)}, up from{' '}
+            {count(jump.from)} the month before. The forecast assumes that continues. If{' '}
+            {monthName(company.lastActual)} was unusual, enter a lower number.
+          </p>
+        )}
+        {pace != null && (
+          <p>
+            Grows from {count(info.tasks)} in {monthLabel(company.lastActual)} to{' '}
+            {count(forecastAgent(company, withoutExpected(plan), name).tasks[span[1]])} in{' '}
+            {monthLabel(span[1])}.
+          </p>
+        )}
+        {!isNew && <SourceNote {...source} />}
+      </div>
+      <About {...{ company, plan, period, name, info, spend }} />
+      {onRemove && (
+        <button type="button" className="link" onClick={() => onRemove(removeNewAgent(plan, name))}>
+          Remove agent
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Its own maximum, if the page knows one, such as the pull requests there are to review. */
+function usualMost(company, plan, name) {
+  const { most } = forecastAgent(company, plan, name);
+  const last = most?.[plan.span[1]];
+  return Number.isFinite(last) ? last : null;
+}
+
+function NameField({ company, plan, name, onPlan }) {
+  const [text, setText] = useState(name);
+  return (
+    <label className="stacked">
+      Name
+      <input
+        type="text"
+        maxLength={40}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => {
+          const renamed = renameNewAgent(company, plan, name, text);
+          setText(renamed.name);
+          if (renamed.name !== name) onPlan(renamed.plan, renamed.name);
+        }}
+      />
+    </label>
+  );
+}
+
+/** What stands behind the numbers, for someone who wants to check them. */
+function About({ company, plan, period, name, info, spend }) {
+  const { costRange, monthsKnown, changed, costPerTask, isNew, item, run } = info;
+  const range = !isNew && agentSpendRange(company, plan, name, spend);
+  const roughly = (value) => dollars(roundEstimate(value));
+  const facts = [
+    [`What counts as one ${item}`, run],
+    !isNew &&
+      monthsKnown > 1 && [
+        `Average cost per ${item}, by month`,
+        `${dollarsAndCents(costRange[0])} to ${dollarsAndCents(costRange[1])}, ${historyLabel(company)}`,
+      ],
+    changed && [
+      changed.what,
+      `${changed.date}. Average cost changed from ${dollarsAndCents(changed.before)} to ${dollarsAndCents(costPerTask)}.`,
+    ],
+    range && [
+      `Estimated range for ${periodName(period)}`,
+      `${roughly(range[0])} to ${roughly(range[1])}`,
+      agentRange(range, spend, `${roughly(range[0])} to ${roughly(range[1])}`),
+    ],
+  ].filter(Boolean);
+  return (
+    <details className="about-agent">
+      <summary>About this agent</summary>
+      <dl className="agent-facts">
+        {facts.map(([label, value, parts]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <Calc of={parts}>{value}</Calc>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}

@@ -1,0 +1,286 @@
+/* Colors, type sizes, weights, and corners follow Anthropic's design guidelines:
+   https://claude.com/docs/connectors/building/mcp-apps/design-guidelines */
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#faf9f5, #141413);
+  --surface: light-dark(#ffffff, #30302e);
+  --inset: light-dark(#f5f4ed, #262624);
+  --hover: light-dark(#f0eee6, #3a3a37);
+  --ink: light-dark(#141413, #faf9f5);
+  --ink-soft: light-dark(#3d3d3a, #c2c0b6);
+  --muted: light-dark(#73726c, #9c9a92);
+  --inverse: light-dark(#ffffff, #141413);
+  --rule: light-dark(rgb(31 30 29 / 15%), rgb(222 220 209 / 15%));
+  --control: light-dark(rgb(31 30 29 / 30%), rgb(222 220 209 / 30%));
+  --blue: #6a9bcc;
+  --info: light-dark(#3266ad, #80aadd);
+  --info-surface: light-dark(#d6e4f6, #253e5f);
+  --danger: light-dark(#7f2c28, #ee8884);
+  --danger-surface: light-dark(#f7ecec, #602a28);
+  --success: light-dark(#265b19, #7ab948);
+  --success-surface: light-dark(#e9f1dc, #1b4614);
+  --warning: light-dark(#5a4815, #d1a041);
+  --warning-surface: light-dark(#f6eedf, #483a0f);
+  --sans: 'Anthropic Sans', 'Hanken Grotesk', system-ui, sans-serif;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* ----- basics ----- */
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font: 14px/1.4 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  font-weight: 500;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+b {
+  font-weight: 500;
+}
+small,
+.small {
+  font-size: 12px;
+  color: var(--muted);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.muted {
+  color: var(--muted);
+}
+
+.over {
+  color: var(--danger);
+}
+.big {
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+/* ----- page ----- */
+main {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 40px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 12px;
+}
+.row.nowrap {
+  flex-wrap: nowrap;
+  margin-bottom: 14px;
+}
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.card {
+  padding: 20px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+
+/* ----- controls ----- */
+input[type='text'],
+textarea,
+select {
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+}
+input[type='text'] {
+  height: 38px;
+  padding: 0 11px;
+}
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+}
+select {
+  height: 38px;
+  max-width: 100%;
+  padding: 0 28px 0 12px;
+  appearance: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2373726C' stroke-width='1.6'/%3E%3C/svg%3E")
+    no-repeat right 11px center;
+}
+select:hover,
+input[type='text']:hover {
+  border-color: var(--ink);
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.field input[type='text'] {
+  width: 84px;
+  text-align: right;
+}
+.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.button {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.button:hover {
+  background: var(--hover);
+}
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--inverse);
+}
+.button.primary:hover {
+  background: var(--ink-soft);
+}
+.small-button {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 11px;
+  font-size: 14px;
+  white-space: normal;
+  text-align: left;
+}
+.link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+}
+.link:hover {
+  color: var(--ink);
+}
+.icon-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.icon-button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.icon-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+.segmented button {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.segmented button:hover {
+  color: var(--ink);
+}
+.segmented [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(31, 30, 29, 0.12);
+}
+
+/* ----- colors for each kind of spend ----- */
+
+.seats {
+  background: var(--muted);
+}
+.users {
+  background: var(--blue);
+}
+i.agents {
+  background: #d97757;
+}

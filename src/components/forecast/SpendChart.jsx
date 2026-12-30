@@ -1,0 +1,216 @@
+import { useMemo, useState } from 'react';
+import { CHART_COLORS as COLORS, chartData, ticksFor } from '../../lib/chart.js';
+import {
+  axisDollars,
+  dollars,
+  roundEstimate,
+  shortDollars,
+  signedDollars,
+} from '../../lib/format.js';
+import { clamp } from '../../lib/math.js';
+import { isUpward } from '../../model/range.js';
+import { LegendItem } from '../shared/ui.jsx';
+
+export default function SpendChart({ company, period, result, usual, range, budgets }) {
+  const [hovered, setHovered] = useState(null);
+  const chart = useMemo(
+    () => chartData({ company, period, result, usual, range, budgets }),
+    [company, period, result, usual, range, budgets],
+  );
+  const { points, top, ticks, showBudget } = chart;
+  const x = (i) => ((i + 0.5) / points.length) * 100; // the middle of each month
+  const y = (value) => 100 - (value / top) * 100;
+
+  const pointAt = (event) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const share = (event.clientX - box.left) / box.width;
+    return clamp(Math.floor(share * points.length), 0, points.length - 1);
+  };
+  const isFinished = points.every(({ isActual }) => isActual);
+  const upward = points.every((point) => !point.range || isUpward(point.total, point.range[0]));
+  // The samples are set at the end of a month, so today is the line between two months.
+  const today = points.filter(({ month }) => month <= Math.max(company.lastActual, -1)).length;
+  const split = (today / points.length) * 100;
+  const hasValues = points.length <= 12;
+  const isComing = points.some((point) => point.usual);
+  const shown = hovered != null && points[hovered];
+
+  return (
+    <div className="chart">
+      <div className="row">
+        <b>Monthly spend</b>
+        <div className="legend">
+          <LegendItem kind="agents-bar">Agents</LegendItem>
+          <LegendItem kind="users-bar">People</LegendItem>
+          {!isFinished && points.some(({ isActual }) => isActual) && (
+            <span>Solid bars are actual spend. Lighter bars are forecast.</span>
+          )}
+          {isComing && <LegendItem kind="coming-bar">Planned changes</LegendItem>}
+          {showBudget && <LegendItem kind="buffer-bar">Buffer</LegendItem>}
+          {points.some(({ isOver }) => isOver) && <LegendItem kind="budget">Budget</LegendItem>}
+          {!isFinished && (
+            <LegendItem kind={upward ? 'whisker upward' : 'whisker'}>
+              {upward ? 'High estimate' : 'Estimated range'}
+            </LegendItem>
+          )}
+        </div>
+      </div>
+
+      <div className="plot">
+        {ticks.map((tick) => (
+          <div key={tick} className="grid-line" style={{ bottom: `${100 - y(tick)}%` }}>
+            <span>{axisDollars(tick)}</span>
+          </div>
+        ))}
+        <div
+          className="plot-area"
+          role="img"
+          aria-label="Actual and forecast spend by month"
+          onPointerMove={(event) => setHovered(pointAt(event))}
+          onPointerLeave={() => setHovered(null)}
+        >
+          {today > 0 && !isFinished && (
+            <div className="chart-sides" aria-hidden="true">
+              <span style={{ width: `${split}%` }}>Today</span>
+              <i style={{ left: `${split}%` }} />
+            </div>
+          )}
+          {points.map((point, i) => (
+            <Bar
+              key={point.month}
+              point={point}
+              left={x(i)}
+              width={60 / points.length}
+              y={y}
+              upward={upward}
+              rangeLabel={i === points.length - 1 ? 'last' : points.length <= 15 && 'other'}
+              hasValue={hasValues && upward && !point.isActual && !point.budget}
+            />
+          ))}
+          {shown && <Tooltip point={shown} left={x(hovered)} upward={upward} />}
+        </div>
+      </div>
+      <AxisLabels ticks={ticksFor(points)} />
+      {range?.isUntested && (
+        <p className="chart-note">
+          Usage per person could be 25% higher or lower, and each agent’s cost could be 45% higher
+          or lower. After a few months, the range uses your own history.
+        </p>
+      )}
+      {upward && !isFinished && (
+        <p className="chart-note">
+          The high estimate is based on how much spend went over past forecasts.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One month: agents at the bottom, then people, then any buffer. Forecast months are lighter. */
+function Bar({ point, left, width, y, upward, hasValue, rangeLabel }) {
+  const { total, budget, range, isActual, usual } = point;
+  // What's coming up is its own part of the bar. If it lowers spend, a dashed line shows the usual amount.
+  const coming = usual ? total - usual.total : 0;
+  const share = coming < 0 ? total / usual.total : 1;
+  const before = usual ?? point;
+  const agents = before.agents * share;
+  const people = (before.total - before.agents) * share;
+  const buffer = Math.max(0, (budget ?? 0) - total);
+  const { isOver } = point;
+  const from = range && (upward ? total : range[0]);
+  const height = (value) => `${100 - y(value)}%`;
+  return (
+    <>
+      <div
+        className={isActual ? 'spend-bar' : 'spend-bar expected'}
+        style={{ left: `${left}%`, width: `${width}%`, height: height(total + buffer) }}
+      >
+        {buffer > 0 && <i className="buffer" style={{ flexGrow: buffer }} />}
+        {coming > 0 && (
+          <i className="coming" style={{ flexGrow: coming, background: COLORS.comingUp }} />
+        )}
+        <i style={{ flexGrow: people, background: COLORS.total }} />
+        <i style={{ flexGrow: agents, background: COLORS.agents }} />
+      </div>
+      {hasValue && (
+        <span className="bar-value num" style={{ left: `${left}%`, bottom: height(total) }}>
+          {axisDollars(Math.round(total / 1000) * 1000)}
+        </span>
+      )}
+      {coming < 0 && (
+        <span
+          className="usual-mark"
+          style={{ left: `${left}%`, width: `${width}%`, bottom: height(usual.total) }}
+        />
+      )}
+      {isOver && (
+        <span
+          className="budget-mark"
+          style={{ left: `${left}%`, width: `${width}%`, bottom: height(budget) }}
+        />
+      )}
+      {range && (
+        <span
+          className={upward ? 'whisker upward' : 'whisker'}
+          style={{
+            left: `${left}%`,
+            bottom: height(from),
+            height: `${y(from) - y(range[1])}%`,
+          }}
+        />
+      )}
+      {range && rangeLabel && (
+        <span
+          className={`range-value num ${rangeLabel}`}
+          style={{ left: `${left}%`, bottom: height(Math.max(range[1], budget ?? 0)) }}
+        >
+          {axisDollars(Math.round(range[1] / 1000) * 1000)}
+        </span>
+      )}
+    </>
+  );
+}
+
+function Tooltip({ point, left, upward }) {
+  const estimate = (value) => shortDollars(roundEstimate(value));
+  const rows = [];
+  rows.push([point.type, dollars(point.total)]);
+  const before = point.usual ?? point;
+  rows.push(['Agents', dollars(before.agents)]);
+  rows.push(['People', dollars(before.total - before.agents)]);
+  if (point.usual) rows.push(['Planned changes', signedDollars(point.total - point.usual.total)]);
+  if (point.budget) rows.push(['Budget', dollars(point.budget)]);
+  if (point.range)
+    rows.push(
+      upward
+        ? ['High estimate', estimate(point.range[1])]
+        : ['Estimated range', `${estimate(point.range[0])} to ${estimate(point.range[1])}`],
+    );
+  return (
+    <>
+      <span className="hover-line" style={{ left: `${left}%` }} />
+      <div className={`tooltip num ${left > 50 ? 'to-left' : ''}`} style={{ left: `${left}%` }}>
+        <b>{point.label}</b>
+        {rows.map(([name, value]) => (
+          <div key={name}>
+            <span>{name}</span>
+            <span>{value}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function AxisLabels({ ticks }) {
+  return (
+    <div className="month-labels" aria-hidden="true">
+      {ticks.map(({ name, label, year }, i) => (
+        <span key={name} style={{ left: `${((i + 0.5) / ticks.length) * 100}%` }}>
+          {label}
+          {year && <small>{year}</small>}
+        </span>
+      ))}
+    </div>
+  );
+}

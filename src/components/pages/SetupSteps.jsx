@@ -1,0 +1,464 @@
+// Creating a forecast, one question at a time: dates, people, usage, agents, then a name. Every organization
+// gets the same steps. One that already uses Claude starts from its actual usage, and a new one from estimates.
+import { listOf, perPerson } from '../../model/explain.js';
+import Calc from '../shared/Calc.jsx';
+import { percent } from '../shared/Choose.jsx';
+import { useEffect, useMemo, useRef } from 'react';
+import { companyFor, getCompany } from '../../data/companies.js';
+import { AGENT_TYPES } from '../../data/agentCatalog.js';
+import { NEW_CUSTOMER, STARTER_AGENTS } from '../../data/newCustomer.js';
+import { count, dollars, dollarsAndCents, plural } from '../../lib/format.js';
+import { sum } from '../../lib/math.js';
+import { EVERYONE } from '../../model/constants.js';
+import { freeName, scopeLabel, withPeriod } from '../../model/forecasts.js';
+import { agentSpendInMonth, forecast } from '../../model/forecast.js';
+import { growthRate } from '../../model/growth.js';
+import { addUsers, usersIn, usersToday } from '../../model/people.js';
+import { expectedStarts, removeNewAgent } from '../../model/agentPlan.js';
+import { groupNames, planFor } from '../../model/plan.js';
+import { plannedAgents, resizeAgents } from '../../model/rollout.js';
+import { monthLabel, monthName, periodLabel } from '../../model/time.js';
+import Adoption, { beyondForecast } from '../shared/Adoption.jsx';
+import AgentRamp from '../shared/AgentRamp.jsx';
+import { AgentTiles } from '../shared/AgentPicker.jsx';
+import { AboutAgent, AboutPeople } from '../shared/AboutBenchmarks.jsx';
+import AgentWork from '../shared/AgentWork.jsx';
+import UsePerPerson from '../shared/UsePerPerson.jsx';
+import Dates from '../shared/Dates.jsx';
+import { PastUsage } from '../shared/Source.jsx';
+import Scope from '../shared/GroupChecklist.jsx';
+import { planAgent } from '../shared/NewAgents.jsx';
+import { rate } from '../../model/breakdown.js';
+import Trend from '../drawer/Trend.jsx';
+import { NumberField } from '../shared/ui.jsx';
+
+/** Each question, with a note for an organization that's new to Claude and one that isn't. */
+const stepsFor = (company) => [
+  {
+    name: 'Dates',
+    title: 'Which months do you want to forecast?',
+    note: company.isNew
+      ? 'Start with the first month your organization will use Claude.'
+      : 'The forecast starts from your past usage. Spend limits reset each month, so it covers whole months.',
+  },
+  {
+    name: 'People',
+    title: 'How many people will use Claude?',
+    note: company.isNew
+      ? 'Developers are listed separately because they usually use more. To plan by department, add groups after you create the forecast.'
+      : 'Update a number if you expect people to join or leave. The forecast spreads the change evenly over its months.',
+  },
+  {
+    name: 'Usage',
+    title: company.isNew
+      ? 'How much will people use Claude?'
+      : 'How much will each person use Claude?',
+    note: company.isNew
+      ? 'Move each slider to the description that fits best. We’ll estimate the cost from there. If you already have your own estimate, you can enter it instead.'
+      : `Each amount is per month. For ${monthLabel(company.lastActual)}, it’s what the group spent on usage, divided by its number of people. Seat fees are separate.`,
+  },
+  {
+    name: 'Agents',
+    title: 'Which agents will you use?',
+    note: 'Agent spend is separate from people’s spend. You can plan more agents later.',
+  },
+  {
+    name: 'Name',
+    title: 'Name your forecast',
+    note: 'Review your answers, then create the forecast. You can change them later.',
+  },
+];
+
+/** `setup` is the forecast so far, with the `step` someone is on. */
+export default function SetupSteps({ state, setup, onChange, onCreate, onCancel }) {
+  const { companyId, forecasts } = state;
+  const isNew = companyId === 'new';
+  const company = isNew
+    ? NEW_CUSTOMER
+    : companyFor(companyId, setup.scope?.length ? setup.scope : null);
+  const { plan, period, scope, step } = setup;
+  const steps = stepsFor(company);
+  const people = usersIn(company, plan, EVERYONE);
+  const update = (change) => onChange({ ...setup, ...change });
+  const setPlan = (next) => update({ plan: next });
+  const isLast = step === steps.length - 1;
+  const name = setup.typed ?? freeName(forecasts, period);
+  const heading = useRef(null);
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    heading.current.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [step]);
+  const shared = { company, plan, onPlan: setPlan };
+  const isStuck = (step === 1 && (!people || scope?.length === 0)) || (isLast && !name.trim());
+  return (
+    <form
+      className="card setup num"
+      aria-labelledby="setup-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isStuck) return;
+        if (isLast) onCreate(name.trim());
+        else update({ step: step + 1 });
+      }}
+    >
+      <ol className="setup-steps" aria-label="Steps">
+        {steps.map((item, i) => (
+          <li key={item.name} aria-current={i === step ? 'step' : undefined}>
+            <button type="button" disabled={i > step} onClick={() => update({ step: i })}>
+              {item.name}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <h2 id="setup-title" ref={heading} tabIndex={-1}>
+        {steps[step].title}
+      </h2>
+      <p className="muted">{steps[step].note}</p>
+      <div className="setup-body">
+        {step === 0 && (
+          <>
+            <Dates
+              company={company}
+              period={period}
+              onChange={(next) => update(withPeriod(company, setup, next))}
+            />
+            {!isNew && <PastUsage company={company} />}
+          </>
+        )}
+        {step === 1 &&
+          (isNew ? (
+            <NewPeople {...shared} people={people} />
+          ) : (
+            <>
+              <Scope
+                groupNames={getCompany(companyId).groupNames}
+                scope={scope}
+                onChange={(next) =>
+                  update({
+                    scope: next,
+                    plan: planFor(companyFor(companyId, next?.length ? next : null), plan),
+                  })
+                }
+              />
+              {scope?.length !== 0 && <Headcount {...shared} people={people} />}
+            </>
+          ))}
+        {step === 2 && (isNew ? <NewUsage {...shared} /> : <Usage {...shared} />)}
+        {step === 3 && <Agents {...shared} />}
+        {isLast && (
+          <>
+            <label className="stacked">
+              Name
+              <input
+                type="text"
+                maxLength={60}
+                value={name}
+                onChange={(event) => update({ typed: event.target.value })}
+              />
+            </label>
+            <Answers
+              {...{ company, plan, period, scope, people }}
+              onStep={(i) => update({ step: i })}
+            />
+          </>
+        )}
+      </div>
+      <div className="fields">
+        {step > 0 && (
+          <button type="button" className="button" onClick={() => update({ step: step - 1 })}>
+            Back
+          </button>
+        )}
+        <button type="submit" className="button primary" disabled={isStuck}>
+          {isLast ? 'Create forecast' : 'Next'}
+        </button>
+        <button type="button" className="link setup-cancel" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const NewPeople = ({ company, plan, people, onPlan }) => (
+  <>
+    <div className="side-by-side">
+      {groupNames(company, plan).map((name) => (
+        <label key={name} className="stacked">
+          {name}
+          <NumberField
+            value={usersIn(company, plan, name)}
+            onChange={(value) =>
+              onPlan(resizeAgents(company, plan, addUsers(company, plan, name, value)))
+            }
+          />
+        </label>
+      ))}
+    </div>
+    <p>{plural(people, 'person', 'people')} in total. These numbers are examples.</p>
+  </>
+);
+
+function Headcount({ company, plan, people, onPlan }) {
+  const names = groupNames(company, plan);
+  const now = (name) => usersToday(company, plan, name);
+  return (
+    <table className="headcount">
+      <thead>
+        <tr>
+          <th>Group</th>
+          <th>People in {monthLabel(company.lastActual)}</th>
+          <th>People by {monthLabel(plan.span[1])}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {names.map((name) => (
+          <tr key={name}>
+            <td>{name}</td>
+            <td>{plural(now(name), 'person', 'people')}</td>
+            <td>
+              <NumberField
+                aria-label={`${name}, people by ${monthLabel(plan.span[1])}`}
+                value={usersIn(company, plan, name)}
+                onChange={(value) => onPlan(addUsers(company, plan, name, value - now(name)))}
+              />
+              <span className="unit"> people</span>
+            </td>
+          </tr>
+        ))}
+        <tr>
+          <td>Total</td>
+          <td>{plural(sum(names.map(now)), 'person', 'people')}</td>
+          <td>{plural(people, 'person', 'people')}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+function NewUsage({ company, plan, onPlan }) {
+  const names = groupNames(company, plan).filter((name) => usersIn(company, plan, name));
+  return (
+    <>
+      {names.map((name) => (
+        <section key={name} className="setup-item" aria-label={name}>
+          <h3>{name}</h3>
+          <UsePerPerson
+            plan={plan}
+            name={name}
+            people={usersIn(company, plan, name)}
+            onPlan={onPlan}
+          />
+          {name === names.at(-1) && <AboutPeople />}
+        </section>
+      ))}
+      <section className="setup-item" aria-label="Getting started">
+        <h3>How long until people reach typical usage?</h3>
+        <Adoption plan={plan} onPlan={onPlan} />
+      </section>
+    </>
+  );
+}
+
+/** What someone will use later, as growth from what they use now. */
+function laterUse(company, now, later, last) {
+  const months = last - company.lastActual;
+  const growth = (later / now) ** (1 / months) - 1;
+  return {
+    lines: [
+      { label: monthLabel(company.lastActual), value: dollars(now) },
+      { label: 'Growth per month', value: percent(growth) },
+      { label: 'Months', value: count(months) },
+    ],
+    label: 'Growing each month',
+    result: dollars(later),
+  };
+}
+
+/** What each chosen group's people use now, and where that's heading. */
+function Usage({ company, plan, onPlan }) {
+  const result = useMemo(() => forecast(company, plan), [company, plan]);
+  const last = plan.span[1];
+  const now = company.past.at(-1).groups;
+  return (
+    <>
+      <table className="headcount no-total">
+        <thead>
+          <tr>
+            <th>Group</th>
+            <th>Per person in {monthLabel(company.lastActual)}</th>
+            <th>Per person in {monthLabel(last)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groupNames(company, plan).map((name) => (
+            <tr key={name}>
+              <td>{name}</td>
+              <td>
+                <Calc
+                  of={perPerson(
+                    now[name].users * now[name].perUser,
+                    now[name].users,
+                    monthName(company.lastActual),
+                  )}
+                >
+                  {dollars(now[name].perUser)}
+                </Calc>
+              </td>
+              <td>
+                <Calc
+                  of={laterUse(company, now[name].perUser, result.groups[name].perUser[last], last)}
+                >
+                  {dollars(result.groups[name].perUser[last])}
+                </Calc>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Trend {...{ company, plan, onPlan }} kind="people" />
+    </>
+  );
+}
+
+function Agents({ company, plan, onPlan }) {
+  const chosen = plannedAgents(plan);
+  const idOf = ({ name }) => chosen.find((id) => plan.newAgents[id] === name);
+  const active = Object.keys(company.agents);
+  const types = (company.isNew ? STARTER_AGENTS : AGENT_TYPES).filter(
+    ({ name }) => !company.agents[name],
+  );
+  const others = expectedStarts(company, plan);
+  return (
+    <>
+      {active.length > 0 && (
+        <section className="setup-item" aria-label="Active agents">
+          <h3>Active agents</h3>
+          <ActiveSpend {...{ company, plan, active }} />
+          <Trend {...{ company, plan, onPlan }} kind="agents" />
+        </section>
+      )}
+      <section className="setup-item" aria-label="New agents">
+        {active.length > 0 && <h3>New agents</h3>}
+        <AgentTiles
+          types={types}
+          isChosen={(type) => Boolean(idOf(type))}
+          onSelect={(type) =>
+            onPlan(idOf(type) ? removeNewAgent(plan, idOf(type)) : planAgent(company, plan, type))
+          }
+        />
+        {others > 0 && (
+          <p className="muted setup-others">
+            The forecast also includes {plural(others, 'likely agent')} by {monthName(plan.span[1])}
+            , based on how many started in recent months.
+          </p>
+        )}
+      </section>
+      {chosen.map((name) => (
+        <NewAgent key={name} {...{ company, plan, name, onPlan }} />
+      ))}
+    </>
+  );
+}
+
+/** What the agents that are running cost now, and where that's heading. */
+function ActiveSpend({ company, plan, active }) {
+  const result = useMemo(() => forecast(company, plan), [company, plan]);
+  const last = plan.span[1];
+  const later = sum(active.map((name) => result.agents[name].total[last]));
+  return (
+    <p>
+      {plural(active.length, 'agent')} cost{active.length === 1 ? 's' : ''}{' '}
+      <b>
+        <Calc
+          of={() =>
+            listOf(
+              active.map((name) => ({ label: name, value: company.past.at(-1).agents[name].cost })),
+            )
+          }
+        >
+          {dollars(agentSpendInMonth(company.past.at(-1)))}
+        </Calc>
+      </b>{' '}
+      in {monthLabel(company.lastActual)}, and would cost{' '}
+      <b>
+        <Calc
+          of={() =>
+            listOf(active.map((name) => ({ label: name, value: result.agents[name].total[last] })))
+          }
+        >
+          {dollars(later)}
+        </Calc>
+      </b>{' '}
+      in {monthLabel(last)}.
+    </p>
+  );
+}
+
+/** How much an agent will do, and how soon. */
+function NewAgent({ company, plan, name, onPlan }) {
+  const { buildUp = 1, start } = plan.agents[name];
+  const beyond = beyondForecast({ start, months: buildUp, last: plan.span[1] });
+  return (
+    <section className="setup-item" aria-label={name}>
+      <h3>{name}</h3>
+      <AgentWork {...{ company, plan, name, onPlan }} />
+      <AgentRamp {...{ company, plan, name, onPlan }} last={plan.span[1]} />
+      {beyond && <p className="beyond">{beyond}</p>}
+      <AboutAgent {...{ company, plan, name }} />
+    </section>
+  );
+}
+
+const adoptionWords = ({ adoption }) =>
+  adoption && adoption.months > 1 ? [`${adoption.months}-month ramp-up`] : [];
+
+/** Every answer, and a way back to the question. */
+function Answers({ company, plan, period, scope, people, onStep }) {
+  const names = plannedAgents(plan);
+  const active = Object.keys(company.agents).length;
+  const answers = [
+    ['Dates', periodLabel(period)],
+    [
+      'People',
+      `${plural(people, 'person', 'people')}${company.isNew ? '' : `, ${scopeLabel(scope).toLowerCase()}`}`,
+    ],
+    [
+      'Usage',
+      company.isNew
+        ? groupNames(company, plan)
+            .filter((name) => usersIn(company, plan, name))
+            .map((name) => `${name}: ${dollarsAndCents(plan.newGroups[name].perUser)} per month`)
+            .concat(adoptionWords(plan))
+            .join('. ')
+        : `Per person, ${rate(growthRate(company, plan, 'people'))}`,
+    ],
+    [
+      'Agents',
+      [active && `${count(active)} active`, names.length && `New: ${names.join(', ')}`]
+        .filter(Boolean)
+        .join('. ') || 'None yet',
+    ],
+  ];
+  return (
+    <dl className="answers">
+      {answers.map(([label, value], i) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+          <button
+            type="button"
+            className="link"
+            aria-label={`Edit ${label.toLowerCase()}`}
+            onClick={() => onStep(i)}
+          >
+            Edit
+          </button>
+        </div>
+      ))}
+    </dl>
+  );
+}

@@ -1,0 +1,7 @@
+node_modules
+dist
+src/data/sample-company.json
+package-lock.json
+SITUATIONS.md
+SCENARIOS.md
+CASES.md

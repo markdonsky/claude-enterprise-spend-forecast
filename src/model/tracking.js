@@ -1,0 +1,105 @@
+// Compares actual spend with a budget, and with the forecast that budget was made from.
+import { sum } from '../lib/math.js';
+import { compareWithForecast, forecastFromPast, spendInMonth } from './actuals.js';
+import { adjustBudget } from './budgets.js';
+import { monthLabel, monthName, monthsBetween } from './time.js';
+
+const inYear = (month) => month + 12; // past months count from January 2026
+
+/** What a budget sets aside for one month. */
+export const budgetInMonth = (budget, month) => budget.monthly[month - budget.from];
+/** What its forecast expected for one month. */
+export const forecastInMonth = (budget, month) =>
+  sum(budget.parts.map((part) => part.months[month - budget.from]));
+
+/** One month of a budget. */
+function trackPeriod({ company, budget }, month) {
+  const isFinished = month <= company.lastActual;
+  // Until a forecast was made, its months hold actual spend, so there's nothing to compare.
+  const isForecast = budget.madeAfter == null || inYear(month) > budget.madeAfter;
+  const label = monthLabel(month);
+  return {
+    id: month,
+    label,
+    isFinished,
+    isForecast,
+    budget: budgetInMonth(budget, month),
+    forecast: forecastInMonth(budget, month),
+    actual: isFinished ? spendInMonth(company.past[inYear(month)]) : null,
+    comparison:
+      isFinished && isForecast
+        ? compareWithForecast(
+            company,
+            { label, months: [inYear(month)] },
+            budget.madeAfter,
+            budget.planned,
+          )
+        : null,
+  };
+}
+
+/** Actual spend in each of a budget's finished months. */
+export const spentByMonth = (company, budget) =>
+  monthsBetween(budget.from, budget.to)
+    .filter((month) => month <= company.lastActual)
+    .map((month) => spendInMonth(company.past[inYear(month)]));
+
+/** `context` is { company, budget, result }. The result is the latest forecast, if it covers these months. */
+export function trackBudget(context) {
+  const { company, budget, result } = context;
+  const months = monthsBetween(budget.from, budget.to);
+  const periods = months.map((month) => trackPeriod(context, month));
+
+  const past = months.filter((month) => month <= company.lastActual);
+  const spendIn = (month) => spendInMonth(company.past[inYear(month)]);
+  const spent = sum(past.map(spendIn));
+  // December 2026 uses the latest usage, because it's nearly over. Later months use the latest forecast.
+  const latest = (month) =>
+    month < 0
+      ? spendInMonth(forecastFromPast(company, inYear(company.lastActual), inYear(month)))
+      : (result?.total[month] ?? forecastInMonth(budget, month));
+  const total = spent + sum(months.filter((month) => month > company.lastActual).map(latest));
+
+  // Partway through, each month is next to what it's been given, and what it had before.
+  const gap = spent - sum(past.map((month) => budgetInMonth(budget, month)));
+  const carried = adjustBudget(budget, past.map(spendIn), result);
+  const isPartway = past.length > 0 && past.length < months.length;
+  const rows = months.map((month, i) => ({
+    id: month,
+    label: monthName(month),
+    before: budget.monthly[i],
+    carried: carried.monthly[i],
+    spend: i < past.length ? spendIn(month) : latest(month),
+    isActual: i < past.length,
+  }));
+
+  // Groups and agents forecast to go over their own part of a later month, even if the month's total is fine.
+  const short = Object.entries(budget.plan)
+    .map(([name, plan]) => {
+      const spend = (result?.groups[name] ?? result?.agents[name])?.total;
+      const over = months.flatMap((month, i) =>
+        i < past.length || !spend || month < 0
+          ? []
+          : [{ month, budget: plan[i], spend: spend[month], over: spend[month] - plan[i] }],
+      );
+      return { name, over: over.filter((item) => item.over > Math.max(100, item.budget * 0.05)) };
+    })
+    .filter(({ over }) => over.length)
+    .sort((a, b) => sum(b.over.map((m) => m.over)) - sum(a.over.map((m) => m.over)));
+
+  let runningTotal = 0;
+  const ranOut = past.find((month) => (runningTotal += spendIn(month)) > budget.amount);
+  return {
+    budget,
+    periods,
+    rows,
+    gap,
+    isPartway,
+    short,
+    spent,
+    total,
+    status: total > budget.amount + 0.5 ? 'Over budget' : 'On track',
+    hasStarted: past.length > 0,
+    ranOutIn: ranOut == null ? null : monthName(ranOut),
+  };
+}

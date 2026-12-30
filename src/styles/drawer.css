@@ -1,0 +1,439 @@
+/* ----- the drawer ----- */
+.drawer {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100vw);
+  border-left: 1px solid var(--rule);
+  background: var(--background);
+  box-shadow: -12px 0 40px rgb(0 0 0 / 14%);
+  animation: slide-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}
+.drawer > header {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.drawer > header h2 {
+  font-size: 18px;
+  outline: none;
+}
+.drawer-path {
+  position: static;
+  display: flex;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 0;
+  border: 0;
+}
+.drawer-path button {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.drawer-path button + button {
+  margin-left: 14px;
+}
+.drawer-path button:hover {
+  background: none;
+  color: var(--ink);
+}
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 32px;
+}
+.drawer > footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+.drawer > footer p {
+  margin-bottom: 10px;
+}
+.drawer-amount > b {
+  font-size: 24px;
+}
+.drawer-amount small,
+.drawer-row small,
+.spend-row small,
+.planned-change small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.drawer-facts,
+.budget-parts {
+  margin: 14px 0 10px;
+}
+.drawer-facts > div,
+.budget-parts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+.budget-parts {
+  max-width: 320px;
+}
+.budget-parts > div:last-child {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--control);
+  font-weight: 500;
+}
+.setting {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.setting > .row {
+  margin-bottom: 8px;
+}
+.setting h3 {
+  font-size: 15px;
+}
+.setting h4,
+.drawer h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.setting .split-control {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+}
+.setting .split-control > .row {
+  margin-bottom: 2px;
+}
+.drawer-row,
+.spend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 10px;
+  gap: 4px 12px;
+  align-items: start;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  text-align: left;
+}
+.drawer-row:hover,
+.spend-row:is(button):hover,
+.spend-row[aria-pressed='true'] {
+  background: var(--hover);
+}
+.drawer-row .chevron,
+.spend-row .chevron {
+  margin-top: 6px;
+}
+.drawer-row + .link,
+.setting > .link {
+  margin-top: 12px;
+}
+.spend-rows {
+  margin-top: 26px;
+}
+.spend-row {
+  padding-inline: 10px;
+}
+.spend-row:is(button) {
+  padding-left: 24px;
+}
+.spend-row.heading {
+  padding-top: 18px;
+  font-weight: 500;
+}
+.spend-row[aria-pressed='true'] {
+  box-shadow: inset 3px 0 #d97757;
+}
+.attention {
+  color: light-dark(#a04a2c, #e08a6c);
+}
+.volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 16px;
+  align-items: center;
+  margin: 8px 0;
+}
+.volume input[type='range'] {
+  width: 100%;
+}
+.model-choice > p {
+  margin-bottom: 10px;
+}
+.actual-cost {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid #d97757;
+  border-radius: 10px;
+}
+.actual-cost p {
+  margin: 4px 0 10px;
+}
+.drawer .change-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.drawer .agent-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.drawer .agent-settings {
+  margin-top: 18px;
+}
+.drawer .split-parts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.drawer .split-parts .info::after {
+  right: auto;
+  left: -40px;
+}
+.drawer .info:is(:hover, :focus) {
+  z-index: 6;
+}
+.drawer-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.drawer-form .stacked {
+  width: 100%;
+}
+.dates {
+  margin-bottom: 18px;
+}
+.planned-changes {
+  margin-top: 30px;
+}
+.planned-change {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+}
+.planned-change > button:first-child {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.planned-change > button:first-child:hover {
+  background: var(--hover);
+}
+.forecast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+.forecast-actions .budget-line {
+  margin: 0;
+}
+.forecast-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.as-of {
+  margin-top: 10px;
+}
+.methodology {
+  margin-top: 18px;
+}
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+@media (min-width: 1100px) {
+  .with-drawer {
+    margin-right: calc(480px - max(0px, (100vw - 1300px) / 2));
+  }
+}
+@media (max-width: 640px) {
+  .drawer {
+    border-left: 0;
+  }
+}
+
+.chart-sides span:first-child {
+  padding-right: 8px;
+  text-align: right;
+}
+.bar-value {
+  color: var(--ink);
+}
+.drawer-row .chevron,
+.spend-row .chevron {
+  transform: rotate(-45deg);
+}
+.drawer > header .row {
+  margin: 0;
+}
+.drawer-path button::before {
+  content: '←';
+  margin-right: 5px;
+}
+.drawer-path button {
+  display: block;
+  gap: 0;
+}
+.drawer-body > p:first-child {
+  margin-bottom: 18px;
+}
+.with-drawer > .card + .card,
+.card + .card {
+  margin-top: 18px;
+}
+.forecast-headline p + p {
+  margin-top: 4px;
+}
+.drawer .split-control p {
+  margin-bottom: 8px;
+}
+.budget-line {
+  align-items: center;
+}
+/* A narrow chart, such as beside an open drawer, has no room for amounts on its bars. */
+.plot {
+  container-type: inline-size;
+}
+@container (max-width: 620px) {
+  .bar-value {
+    display: none;
+  }
+}
+/* The amount stays at the top of the panel, so a change's effect is always in the same place. */
+.drawer-amount {
+  position: sticky;
+  z-index: 7;
+  top: -18px;
+  margin: -18px -20px 0;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--background);
+}
+.drawer-amount p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+  margin: 0;
+}
+.drawer-amount p b {
+  font-size: 24px;
+  font-weight: 500;
+}
+.drawer-effect {
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: 500;
+}
+.drawer-amount + .setting {
+  margin-top: 0;
+  border-top: 0;
+}
+.drawer .coming-up .drawer-amount {
+  position: static;
+  margin-block: 0 14px;
+}
+.drawer .change-panel > .fields {
+  margin-top: 18px;
+}
+.drawer .change-fields {
+  margin-top: 18px;
+}
+.spend-row .attention {
+  display: block;
+}
+.drawer .agent-card {
+  padding: 12px;
+}
+.usage-change {
+  width: 100%;
+}
+.usage-change .volume {
+  margin-bottom: 0;
+}
+.slider-ends {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-right: 120px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.slider-ends span:nth-child(2) {
+  position: absolute;
+  left: calc(9px + (100% - 18px) / 3);
+  transform: translateX(-50%);
+}
+
+/* ----- several changes at once ----- */
+.change-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.change-list > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.change-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.change-summary .fields {
+  flex: none;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.change-summary small {
+  display: block;
+}
+.agent-dates {
+  grid-column: 1 / -1;
+}
+.partway button[aria-pressed='true'] {
+  font-weight: 600;
+}
+.reasons h3 + p {
+  margin-bottom: 12px;
+}
+.coming-up h3 + p {
+  margin-bottom: 10px;
+}
