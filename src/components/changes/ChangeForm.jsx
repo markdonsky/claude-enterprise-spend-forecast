@@ -47,7 +47,8 @@ const Effect = ({ amount, total, period, isOutside }) => (
 
 /**
  * `items` is what to start from. `base` is the plan without them. With `only`, the form is for one kind of
- * change: "add" for people, "times" for usage, or "models".
+ * change: "add" for people, "times" for usage, or "models". With `summaryFirst`, each change shows as one
+ * line, and its fields open only when someone chooses Edit details.
  */
 export default function ChangeForm(props) {
   const { company, base, weights, period, only, action, onSave, onCancel, onPeriod } = props;
@@ -86,7 +87,7 @@ export default function ChangeForm(props) {
         period={period}
         isOutside={isReady && items.every(({ from }) => from > base.span[1])}
       />
-      {isOnly ? (
+      {isOnly && !props.summaryFirst ? (
         <>
           {fields(items[0], 0)}
           {isReady && (
@@ -106,7 +107,7 @@ export default function ChangeForm(props) {
                 <div className="change-summary">
                   <span>
                     {isDone ? describe(company, base, item) : 'Complete this change'}
-                    {isDone && !isOpen && <small>{notes(item)}</small>}
+                    {isDone && !isOpen && !isOnly && <small>{notes(item)}</small>}
                   </span>
                   <span className="fields">
                     {isDone && (
@@ -116,22 +117,25 @@ export default function ChangeForm(props) {
                         aria-expanded={isOpen}
                         onClick={() => setOpen(isOpen ? null : i)}
                       >
-                        {isOpen ? 'Done' : 'Edit'}
+                        {isOpen ? 'Done' : isOnly ? 'Edit details' : 'Edit'}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => {
-                        setItems(items.filter((_, at) => at !== i));
-                        setOpen(null);
-                      }}
-                    >
-                      Remove
-                    </button>
+                    {!isOnly && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          setItems(items.filter((_, at) => at !== i));
+                          setOpen(null);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </span>
                 </div>
                 {isOpen && fields(item, i)}
+                {isOpen && isOnly && isDone && <div className="outcome">{notes(item)}</div>}
               </li>
             );
           })}

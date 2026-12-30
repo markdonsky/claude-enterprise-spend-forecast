@@ -22,6 +22,15 @@ export default function DescribeChange(props) {
   }, []);
 
   const review = (said, items) => {
+    // People always join a group. Without one, ask, rather than open a form that can't hold them.
+    const lost = items.find((item) => item.add != null && !item.about && !item.newGroup);
+    if (lost) {
+      const { groups } = latest.current.company;
+      const example = Object.keys(groups)[0] ?? 'Sales';
+      return setNote(
+        `Which group ${Math.abs(lost.add) === 1 ? 'is this person' : `are these ${Math.abs(lost.add)} people`} joining? For example, “${Math.abs(lost.add)} people join ${example} in April.”`,
+      );
+    }
     setText(said);
     setDrafts(items);
     onReview(true);
@@ -69,6 +78,7 @@ export default function DescribeChange(props) {
           {...props}
           base={plan}
           items={drafts}
+          summaryFirst
           action="Add change"
           onSave={(items) => {
             onAdd(items);

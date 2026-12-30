@@ -148,7 +148,8 @@ const WORK = [
   [/slack/, 'Claude Tag'],
 ];
 const GROUPS = [
-  [/engineer|developer/, 'Engineering'],
+  [/engineer|developer|\bdevs?\b|\br&d\b/, 'Engineering'],
+  [/\bmktg\b/, 'Marketing'],
   [/support/, 'Customer Support'],
   [/audit|accounting|accountants/, 'Finance'],
   [/salespeople|sellers|sales reps/, 'Sales'],
@@ -172,8 +173,17 @@ export function readAbout(words, company, plan, amount) {
   };
   const groups = groupNames(company, plan);
   const agents = agentNames(company, plan).filter((name) => name !== NEW_AGENTS);
+  // A short form, such as "eng" or "mktg": a word of three or more letters that starts only one group's name.
+  const shortened = () => {
+    const found = words
+      .split(/[^a-z&]+/)
+      .filter((word) => word.length >= 3)
+      .map((word) => groups.filter((name) => name.toLowerCase().startsWith(word)))
+      .find((matches) => matches.length === 1);
+    return found?.[0];
+  };
   const inGroups = () => {
-    const name = named(groups) ?? known(GROUPS, groups);
+    const name = named(groups) ?? known(GROUPS, groups) ?? shortened();
     return name && { kind: 'group', name };
   };
   const inAgents = () => {

@@ -261,3 +261,16 @@ describe('tracking a budget', () => {
     expect(tracked.of('Sales').actual).toBeGreaterThan(0);
   });
 });
+
+describe('short group names', () => {
+  it('reads “eng” as Engineering', () => {
+    expect(read('10 people joining eng in april').words).toEqual([
+      'Engineering: 10 people added, April to June 2027',
+    ]);
+  });
+  it('reads “mktg” as Marketing', () => {
+    expect(read('5 people join mktg in May').words).toEqual([
+      'Marketing: 5 people added, May to June 2027',
+    ]);
+  });
+});
