@@ -587,28 +587,67 @@ main > .back {
 }
 
 .tabs {
-  display: flex;
-  gap: 26px;
-  margin: 18px 0 4px;
-  border-bottom: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 8px;
 }
 .tabs button {
-  margin-bottom: -1px;
-  padding: 8px 0 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 16px 13px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
   background: none;
-  color: var(--muted);
+  color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 .tabs button:hover {
-  color: var(--ink);
+  background: var(--hover);
 }
 .tabs button[aria-current] {
   border-color: var(--ink);
-  color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.tab-title {
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 500;
+}
+.tabs button[aria-current] .tab-title {
+  color: var(--ink);
+}
+.tab-status {
+  overflow: hidden;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-status.waiting {
+  color: var(--muted);
+}
+.tab-status.over {
+  color: var(--danger);
+}
+@media (max-width: 640px) {
+  .tabs {
+    gap: 6px;
+  }
+  .tabs button {
+    padding: 9px 10px 10px;
+  }
+  .tab-status {
+    font-size: 13px;
+    white-space: normal;
+  }
 }
 .nothing-yet p {
   max-width: 40em;

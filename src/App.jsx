@@ -44,7 +44,7 @@ import Path from './components/shared/Path.jsx';
 import PastPage from './components/pages/PastPage.jsx';
 import TrackPage from './components/pages/TrackPage.jsx';
 import PrototypeBar from './components/shared/PrototypeBar.jsx';
-import Tabs from './components/shared/Tabs.jsx';
+import Tabs, { tabStatus } from './components/shared/Tabs.jsx';
 
 const STATE_VERSION = 48;
 
@@ -278,7 +278,13 @@ function Organization({ state, setState }) {
             <ExportMenu getMarkdown={getMarkdown} files={files} />
           </div>
         )}
-        {open && !isLimits && <Tabs tab={tab} onTab={onTab} />}
+        {open && !isLimits && (
+          <Tabs
+            tab={tab}
+            onTab={onTab}
+            tabs={tabStatus({ company, active, forecast: view.range.estimate })}
+          />
+        )}
         {open && isPast && tab === 'forecast' && <PastPage key={active.id} {...page} />}
         {open && !isPast && tab === 'forecast' && <ForecastPage key={active.id} {...page} />}
         {open && tab === 'budget' && <BudgetPage key={active.id} {...page} />}
