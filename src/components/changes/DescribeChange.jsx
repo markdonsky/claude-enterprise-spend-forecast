@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { canAsk, connect, readWithClaude } from '../../claude/readWithClaude.js';
 import { curlyQuotes } from '../../lib/format.js';
+import { SPEND_GOAL } from '../../model/readExpected.js';
 import { examplesFor, readChanges } from '../../model/readChanges.js';
 import { isComplete } from '../../model/planned.js';
 import ChangeForm from './ChangeForm.jsx';
@@ -21,14 +22,16 @@ export default function DescribeChange(props) {
     connect();
   }, []);
 
-  const review = (said, items) => {
+  /** `problem` says what isn't included. It stays on the page while someone checks the rest. */
+  const review = (said, items, problem) => {
+    setNote(problem ? curlyQuotes(problem) : '');
     // People always join a group. Without one, ask, rather than open a form that can't hold them.
     const lost = items.find((item) => item.add != null && !item.about && !item.newGroup);
     if (lost) {
       const { groups } = latest.current.company;
       const example = Object.keys(groups)[0] ?? 'Sales';
       return setNote(
-        `Which group ${Math.abs(lost.add) === 1 ? 'is this person' : `are these ${Math.abs(lost.add)} people`} joining? For example, “${Math.abs(lost.add)} people join ${example} in April.”`,
+        `${problem ? `${curlyQuotes(problem)} ` : ''}Which group ${Math.abs(lost.add) === 1 ? 'is this person' : `are these ${Math.abs(lost.add)} people`} joining? For example, “${Math.abs(lost.add)} people join ${example} in April.”`,
       );
     }
     setText(said);
@@ -38,7 +41,7 @@ export default function DescribeChange(props) {
   const readHere = (said) => {
     const { items, problem } = readChanges(said, latest.current.company, latest.current.plan);
     setNote(problem ?? '');
-    if (items.length) review(said, items);
+    if (items.length) review(said, items, problem);
   };
   const submit = async (sentence) => {
     const said = curlyQuotes(sentence.trim());
@@ -52,11 +55,13 @@ export default function DescribeChange(props) {
     if (answer && !answer.items.length) return setNote(curlyQuotes(answer.problem));
     // If Claude left something out that the page's own reading has, such as how many people, use the page's.
     const { company: now, plan: base } = latest.current;
-    const own = readChanges(said, now, base).items;
+    const { items: own, problem: ownProblem } = readChanges(said, now, base);
+    const problem = answer?.problem ?? ownProblem;
     const isDone = (items) => items.length && items.every((item) => isComplete(now, base, item));
-    if (answer && !isDone(answer.items) && isDone(own)) return review(said, own);
-    if (answer?.problem) setNote(curlyQuotes(answer.problem));
-    return answer ? review(said, answer.items) : readHere(said);
+    if (answer && !isDone(answer.items) && isDone(own)) return review(said, own, problem);
+    // The page's reader can miss what Claude understood, so only a spend target counts from it here.
+    const missed = ownProblem?.includes(SPEND_GOAL) ? ownProblem : null;
+    return answer ? review(said, answer.items, answer.problem ?? missed) : readHere(said);
   };
   const close = () => {
     setDrafts(null);

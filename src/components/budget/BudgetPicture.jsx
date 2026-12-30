@@ -10,7 +10,7 @@ import {
 } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { LegendItem } from '../shared/ui.jsx';
-import { dollars, tinyDollars } from '../../lib/format.js';
+import { dollarLabels, dollars } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
 import { CHART_COLORS } from '../../lib/chart.js';
 import { monthLabel, monthName, monthsBetween } from '../../model/time.js';
@@ -64,9 +64,10 @@ const overOrUnder = (gap) =>
 
 /**
  * `most` is the largest budget someone can choose, so the columns grow as they move the slider. `rows` is spend in each
- * month, once there's something to compare with the budget.
+ * month, once there's something to compare with the budget. `approved` is the budget before any difference so far was
+ * moved between months.
  */
-export default function BudgetPicture({ budget, most, rows, isOriginal }) {
+export default function BudgetPicture({ budget, approved, most, rows, isOriginal }) {
   const { forecast, amount } = budget;
   const columns = columnsOf(budget);
   const totals = Object.fromEntries(TYPES.map(({ id }) => [id, sum(columns.map((c) => c[id]))]));
@@ -77,11 +78,13 @@ export default function BudgetPicture({ budget, most, rows, isOriginal }) {
   const forecastOf = sumOf(
     TYPES.slice(0, 3).map(({ id, name }) => ({ label: name, value: totals[id] })),
   );
+  const isMoved = approved?.monthly.some((value, i) => Math.abs(value - budget.monthly[i]) >= 0.5);
   const top =
     Math.max(
       1,
       ...columns.map((c, i) => Math.max(c.budget, c.forecast, compared?.[i].spend ?? 0)),
     ) * Math.max(1, (most ?? 0) / (amount || 1));
+  const short = dollarLabels(columns.map((column) => column.budget));
   const height = (value) => `${(Math.max(0, value) / top) * 100}%`;
   return (
     <CopyChart name="budget by month" className="budget-picture num">
@@ -141,7 +144,7 @@ export default function BudgetPicture({ budget, most, rows, isOriginal }) {
                       })),
                     )}
                   >
-                    {columns.length > FEW ? tinyDollars(column.budget) : dollars(column.budget)}
+                    {columns.length > FEW ? short(column.budget) : dollars(column.budget)}
                   </Calc>
                 </span>
               )}
@@ -168,6 +171,16 @@ export default function BudgetPicture({ budget, most, rows, isOriginal }) {
           </div>
         ))}
       </div>
+      {isMoved && (
+        <p className="budget-key">
+          These months include the change you made in Track. The approved amounts were{' '}
+          {approved.monthly
+            .map((value, i) => `${dollars(value)} for ${monthName(approved.from + i)}`)
+            .join(', ')
+            .replace(/, ([^,]*,\d{3} for \w+)$/, ', and $1')}
+          .
+        </p>
+      )}
       {budget.madeAfter + budget.from >= -24 && budget.from < 0 && compared && (
         <p className="budget-key">
           This budget was made at the end of {monthLabel(budget.madeAfter - 12)}. Earlier months

@@ -14,6 +14,7 @@ import { groupNames, monthsOf, openSpan } from '../../model/plan.js';
 import { trendsRecord } from '../../model/records.js';
 import { monthLabel, rangeLabel } from '../../model/time.js';
 import ChangeDates from '../changes/ChangeDates.jsx';
+import ModelNote from '../shared/ModelNote.jsx';
 import SplitBar from '../shared/SplitBar.jsx';
 
 const COLORS = ['#8C4426', '#C6613F', '#E6A98F', '#F3D9CC'];
@@ -69,6 +70,7 @@ export default function ModelChoice({ company, plan, name, onPlan }) {
         onMix={change}
         onAccess={limit}
       />
+      {isChanged && <ModelNote />}
       {isChanged && isSameDates && (
         <ChangeDates
           span={span}

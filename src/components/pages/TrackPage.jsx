@@ -32,8 +32,8 @@ export default function TrackPage({
   const { budget, status, plan, isPast } = active;
   const result = isPast ? undefined : view.result;
   const tracked = useMemo(
-    () => budget && trackBudget({ company, budget, result }),
-    [company, budget, result],
+    () => budget && trackBudget({ company, budget, result, carries: active.carries }),
+    [company, budget, result, active.carries],
   );
   // Before there's spend to track, show what tracking will compare it with: the budget, month by month.
   const preview = !isPast && shown && (

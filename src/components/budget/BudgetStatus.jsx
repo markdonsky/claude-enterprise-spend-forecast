@@ -1,8 +1,14 @@
 // A budget is a draft until someone marks it as approved. Approval happens somewhere else, such as in email, so
 // this only records it.
 import { useState } from 'react';
+import { NEW_AGENTS } from '../../data/agents.js';
+import { dollars, missPercent, plural } from '../../lib/format.js';
 import { cleanHtml, plainText, withLinks } from '../../lib/richText.js';
+import { shortfall } from '../../model/budgets.js';
+import { difference, forecastDay, sumOf } from '../../model/explain.js';
 import { stageOf } from '../../model/forecasts.js';
+import { monthLabel } from '../../model/time.js';
+import Calc from '../shared/Calc.jsx';
 import { FormButtons } from '../shared/ui.jsx';
 
 const HOW =
@@ -38,6 +44,10 @@ export default function BudgetStatus({ company, active, today, draft, updateActi
   const [isWriting, setWriting] = useState(false);
   const stage = stageOf(company, active);
   const isApproved = status === 'approved';
+  // Someone accepts one shortfall. If the budget or the forecast changes after that, the page asks again.
+  const [accepted, setAccepted] = useState(null);
+  const gap = isApproved ? null : shortfall(draft, company.lastActual);
+  const isAccepted = !gap || accepted === gap.short;
   const log = (event) => [{ date: today.label, event }, ...activity];
   const approve = () =>
     updateActive({
@@ -47,7 +57,7 @@ export default function BudgetStatus({ company, active, today, draft, updateActi
       limitsSetOn: null,
       limitsCarried: false,
       isNews: true,
-      activity: log('Approved'),
+      activity: log(gap ? `Approved, ${dollars(gap.short)} less than the forecast` : 'Approved'),
     });
   const reopen = () =>
     updateActive({
@@ -81,7 +91,13 @@ export default function BudgetStatus({ company, active, today, draft, updateActi
             </div>
           )
         ) : (
-          <button type="button" className="button primary" onClick={approve}>
+          <button
+            type="button"
+            className="button primary"
+            disabled={!isAccepted}
+            aria-describedby={isAccepted ? undefined : 'shortfall-accept'}
+            onClick={approve}
+          >
             Mark as approved
           </button>
         )}
@@ -94,6 +110,12 @@ export default function BudgetStatus({ company, active, today, draft, updateActi
         ))}
       </ol>
       <p>{STAGES.find(({ id }) => id === stage.id).text(active)}</p>
+      {gap && (
+        <Shortfall
+          {...{ gap, draft, isAccepted }}
+          onAccept={(yes) => setAccepted(yes ? gap.short : null)}
+        />
+      )}
       {activity.length > 0 && (
         <ol className="activity">
           {activity.map(({ date, event, notes }, i) => {
@@ -127,6 +149,70 @@ export default function BudgetStatus({ company, active, today, draft, updateActi
         </ol>
       )}
     </section>
+  );
+}
+
+const MOST = 5;
+
+/** Before a budget that's less than its forecast is approved: how much less, what would happen, and to whom. */
+function Shortfall({ gap: { short, share, parts }, draft, isAccepted, onAccept }) {
+  const rest = parts.slice(MOST);
+  return (
+    <div className="shortfall num" role="group" aria-label="This budget is less than the forecast">
+      <p>
+        <b>
+          This budget is{' '}
+          <Calc of={difference('Forecast', draft.forecast, 'Budget', draft.amount)}>
+            {dollars(short)}
+          </Calc>{' '}
+          less than the forecast
+        </b>
+        , or {missPercent(share)}. If spend follows the forecast, these groups and agents would
+        reach spend limits set from this budget. Claude would stop for them until the next month.
+      </p>
+      <ul>
+        {parts
+          .slice(0, MOST)
+          .map(({ name, forecast, budget, short: less, month, day, ...part }) => (
+            <li key={name}>
+              {name === NEW_AGENTS ? 'Likely agents' : name}:{' '}
+              <Calc of={difference('Forecast', forecast, 'Budget', budget)}>{dollars(less)}</Calc>{' '}
+              short
+              {day != null && (
+                <>
+                  , and could run out around{' '}
+                  <Calc of={forecastDay(part.limit, part.expected, `Day ${day}`)}>day {day}</Calc>{' '}
+                  of {monthLabel(month)}
+                </>
+              )}
+            </li>
+          ))}
+        {rest.length > 0 && (
+          <li>
+            {plural(rest.length, 'more', 'more')}:{' '}
+            <Calc
+              of={sumOf(
+                rest.map(({ name, short: less }) => ({
+                  label: name === NEW_AGENTS ? 'Likely agents' : name,
+                  value: less,
+                })),
+              )}
+            >
+              {dollars(rest.reduce((total, part) => total + part.short, 0))}
+            </Calc>{' '}
+            short
+          </li>
+        )}
+      </ul>
+      <label id="shortfall-accept">
+        <input
+          type="checkbox"
+          checked={isAccepted}
+          onChange={(event) => onAccept(event.target.checked)}
+        />
+        <span>I understand that this budget doesn’t cover the forecast.</span>
+      </label>
+    </div>
   );
 }
 

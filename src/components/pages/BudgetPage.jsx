@@ -40,9 +40,10 @@ export default function BudgetPage({
   // Only an approved budget has something to compare: actual spend, or a forecast that has changed.
   const compared = useMemo(() => {
     if (isDraft || !active.budget) return null;
-    const tracked = trackBudget({ company, budget: active.budget, result: view.result });
+    const { budget, carries } = active;
+    const tracked = trackBudget({ company, budget, result: view.result, carries });
     return tracked.hasStarted || hasMoved ? tracked.rows : null;
-  }, [company, active.budget, view.result, isDraft, hasMoved]);
+  }, [company, active.budget, active.carries, view.result, isDraft, hasMoved]);
   const variances = company.isNew || active.isPast ? null : largestVariances(company);
   const drivers = useMemo(
     () => (isDraft ? growthDrivers(company, active.plan, view.result, weights) : null),
@@ -81,7 +82,8 @@ export default function BudgetPage({
           </p>
         )}
         <BudgetPicture
-          budget={isDraft ? budget : active.budget}
+          budget={budget}
+          approved={isDraft ? null : active.budget}
           most={isDraft ? budgetChoices(range).at(-1)?.amount : null}
           rows={compared}
           isOriginal={!isDraft && hasMoved}

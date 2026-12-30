@@ -11,6 +11,7 @@ import {
   periodName,
   totalFor,
 } from '../../model/time.js';
+import ModelNote from '../shared/ModelNote.jsx';
 import { SourceNote } from '../shared/Source.jsx';
 
 /** How a headcount change adds up: people, times what each one costs, times months. */
@@ -118,11 +119,18 @@ export function Notes(props) {
           </p>
         )}
         {isOnly && <SourceNote {...costSource(company, next, about.name)} />}
+        {kind === 'model' && <ModelNote />}
         <Replaces {...{ company, plan, item }} />
       </>
     );
   }
-  if (kind === 'models') return <Replaces {...{ company, plan, item }} />;
+  if (kind === 'models')
+    return (
+      <>
+        <ModelNote />
+        <Replaces {...{ company, plan, item }} />
+      </>
+    );
   const agent = about.kind === 'agent' && result.agents[about.name];
   const isLimited =
     agent &&

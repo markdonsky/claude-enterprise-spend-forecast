@@ -21,8 +21,8 @@ export default function BudgetProgress({
   const [chosen, setChosen] = useState(null);
   const result = view?.result;
   const tracked = useMemo(
-    () => trackBudget({ company, budget: active.budget, result }),
-    [company, active.budget, result],
+    () => trackBudget({ company, budget: active.budget, result, carries: active.carries }),
+    [company, active.budget, result, active.carries],
   );
   if (!tracked.hasStarted) return null;
   const finished = tracked.periods.filter(({ isFinished }) => isFinished);
@@ -40,7 +40,6 @@ export default function BudgetProgress({
       <Months
         {...tracked}
         {...{ company, result }}
-        carries={active.carries && tracked.isPartway}
         onCarry={onCarry}
         {...{ onLimits, onTab, onPlanBusy }}
         limitsCarried={active.limitsCarried}
@@ -116,7 +115,7 @@ function Summary({ label, budget, comparison }) {
               <Calc of={difference('Actual spend', actual, 'Budget', budget)}>
                 {dollars(over)}
               </Calc>{' '}
-              over budget.
+              over its approved budget.
             </>
           )}
         </>
@@ -139,15 +138,14 @@ const Reason = ({ name, note, effect, parts }) => (
 
 /** Each month's budget and spend, and what happens to a difference so far. */
 function Months(props) {
-  const { budget, rows, gap, total, isPartway, carries, chosen, onChoose } = props;
+  const { budget, rows, gap, total, isPartway, chosen, onChoose } = props;
   const open = rows.filter(({ isActual }) => !isActual).map(({ label }) => label);
   const left = open.length > 2 ? 'the remaining months' : open.join(' and ');
   const { company, result } = props;
   const explain = budgetParts(budget);
-  const given = carries ? 'carried' : 'before';
   /** A total from the first month through this one. */
   const through = (i, field) => sum(rows.slice(0, i + 1).map((row) => row[field]));
-  const running = rows.map((_, i) => through(i, 'spend') - through(i, 'before'));
+  const running = rows.map((_, i) => through(i, 'spend') - through(i, 'budget'));
   return (
     <div className="partway num">
       <table>
@@ -160,7 +158,7 @@ function Months(props) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ id, label, before, carried, spend, isActual }, i) => (
+          {rows.map(({ id, label, before, budget: given, spend, isActual }, i) => (
             <tr key={label}>
               <td>
                 {isActual && onChoose ? (
@@ -179,17 +177,17 @@ function Months(props) {
               <td>
                 <Calc
                   of={() =>
-                    carried !== before && carries
+                    given !== before
                       ? sumOf([
                           { label: 'Approved for this month', value: before },
-                          { label: 'Change to stay within budget', value: carried - before },
+                          { label: 'Change to stay within budget', value: given - before },
                         ])
                       : explain.monthBudget(i)
                   }
                 >
-                  {dollars(carries ? carried : before)}
+                  {dollars(given)}
                 </Calc>
-                {carries && carried !== before && <small>was {dollars(before)}</small>}
+                {given !== before && <small>Approved: {dollars(before)}</small>}
               </td>
               <td>
                 <Calc of={() => monthSpend(company, result, id, spend)}>{dollars(spend)}</Calc>
@@ -202,7 +200,7 @@ function Months(props) {
                       `Spend through ${label}`,
                       through(i, 'spend'),
                       `Budget through ${label}`,
-                      through(i, 'before'),
+                      through(i, 'budget'),
                     )}
                   >
                     {overOrUnder(running[i])}
@@ -214,8 +212,8 @@ function Months(props) {
           <tr className="total">
             <td>Total</td>
             <td>
-              <Calc of={() => monthRows(rows, given)}>
-                {dollars(sum(rows.map((row) => row[given])))}
+              <Calc of={() => monthRows(rows, 'budget')}>
+                {dollars(sum(rows.map((row) => row.budget)))}
               </Calc>
             </td>
             <td>
@@ -240,26 +238,29 @@ const listNames = (rows) =>
  * into its limits even when there's budget left.
  */
 function Adjust(props) {
-  const { budget, rows, gap, open, short: parts, carries, onCarry } = props;
+  const { budget, rows, gap, open, short: parts, isCarried, onCarry } = props;
   const { limitsCarried, limitsSetOn, onLimits, onTab, onPlanBusy } = props;
   const later = rows.filter(({ isActual }) => !isActual);
   const done = rows.filter(({ isActual }) => isActual);
   const toDate = (field) => sum(done.map((row) => row[field]));
-  const busy = later.filter(({ spend, before }) => spend - before >= 1);
-  const needed = sum(busy.map(({ spend, before }) => spend - before));
-  const moved = gap > 0 ? 0 : sum(busy.map(({ carried, before }) => carried - before));
+  // What unspent budget could cover, from the approved amounts. What's left to cover is from the budgets in the table.
+  const moved = gap > 0 ? 0 : sum(later.map(({ carried, before }) => carried - before));
+  const busy = later.filter(({ spend, budget }) => spend - budget >= 1);
+  const needed = sum(busy.map(({ spend, budget }) => spend - budget));
+  const covers = isCarried ? 0 : moved; // once it's moved, the budgets already include it
   const isOver = gap >= 0.5;
   // Quieter months that will end before the last busy one.
   const quiet = later.filter(
-    ({ id, spend, before }) => before - spend >= 1 && id < (busy.at(-1)?.id ?? 0),
+    ({ id, spend, budget }) => budget - spend >= 1 && id < (busy.at(-1)?.id ?? 0),
   );
-  const spare = isOver ? 0 : sum(quiet.map(({ spend, before }) => before - spend));
+  const spare = isOver ? 0 : sum(quiet.map(({ spend, budget }) => budget - spend));
   const isUnder = gap <= -1;
   const isOut = isOver && later.every(({ carried }) => carried <= 0);
   // Under budget, there's only something to adjust if a later month needs it.
   const canAdjust = isOver || (isUnder && moved >= 1);
-  const isAdjusted = Boolean(carries) && canAdjust;
+  const isAdjusted = isCarried && canAdjust;
   const names = listNames(busy);
+  const raised = listNames(later.filter(({ carried, before }) => carried - before >= 1));
   return (
     <div className="carry">
       <p>
@@ -273,21 +274,24 @@ function Adjust(props) {
         >
           {overOrUnder(gap)}
         </Calc>
-        {(isOver || isUnder) && ' budget'} so far.{' '}
+        {(isOver || isUnder) && (isAdjusted ? ' the approved budget' : ' budget')} so far.{' '}
+        {isAdjusted && isOver && !isOut && `The budget for ${open} is lower to make up for it. `}
+        {isAdjusted && isUnder && `${dollars(moved)} of that now goes to ${raised}. `}
         {busy.length === 0 && !isOver && 'No later month is forecast to go over its budget.'}
       </p>
       {busy.length > 0 && (
         <p>
           {busy.length > 1 ? `The forecasts for ${names} are` : `The forecast for ${names} is`}{' '}
           <Calc
-            of={sumOf(busy.map(({ label, spend, before }) => ({ label, value: spend - before })))}
+            of={sumOf(busy.map(({ label, spend, budget }) => ({ label, value: spend - budget })))}
           >
             {dollars(needed)}
           </Calc>{' '}
           over {busy.length > 1 ? 'their monthly budgets' : 'its monthly budget'}, so some people or
           agents could reach their limits.{' '}
           {isUnder
-            ? moved < needed - 1 && (
+            ? covers >= 1 &&
+              covers < needed - 1 && (
                 <>
                   Unspent budget covers{' '}
                   <Calc
@@ -299,18 +303,18 @@ function Adjust(props) {
                       'Unspent budget added to each month’s budget.',
                     )}
                   >
-                    {dollars(moved)}
+                    {dollars(covers)}
                   </Calc>{' '}
                   of it.
                 </>
               )
-            : 'There’s no unspent budget to cover it.'}
+            : !isAdjusted && 'There’s no unspent budget to cover it.'}
           {spare >= 1 && (
             <>
               {` ${listNames(quiet)} ${quiet.length > 1 ? 'are' : 'is'} forecast to leave `}
               <Calc
                 of={sumOf(
-                  quiet.map(({ label, spend, before }) => ({ label, value: before - spend })),
+                  quiet.map(({ label, spend, budget }) => ({ label, value: budget - spend })),
                   'Each month’s budget, less its forecast.',
                 )}
               >
@@ -319,11 +323,11 @@ function Adjust(props) {
               {`${isUnder ? ' more' : ''}, which you can use once ${quiet.length > 1 ? 'they end' : 'it ends'}.`}
             </>
           )}
-          {needed - moved - spare >= 1 &&
-            ` ${moved || spare ? 'For what’s left, plan' : 'Plan'} less usage, or ask for more budget.`}
+          {needed - covers - spare >= 1 &&
+            ` ${covers || spare ? 'For what’s left, plan' : 'Plan'} less usage, or ask for more budget.`}
         </p>
       )}
-      {busy.length > 0 && moved < needed - 1 && (
+      {busy.length > 0 && covers < needed - 1 && (
         <p className="carry-links">
           <button type="button" className="link" onClick={onPlanBusy}>
             Change planned usage
@@ -370,7 +374,7 @@ function Adjust(props) {
           <span>
             {isOver
               ? `Lower the budget for ${open} to make up the difference`
-              : `Use ${dollars(moved)} of unspent budget for ${names}`}
+              : `Use ${dollars(moved)} of unspent budget for ${raised}`}
           </span>
         </label>
       )}

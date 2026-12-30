@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Calc from '../shared/Calc.jsx';
 import { dollars, signedDollars } from '../../lib/format.js';
 import { difference } from '../../model/explain.js';
-import { restoreEdit, undoEdits } from '../../model/drivers.js';
+import { removedChange, restoreEdit, undoEdits } from '../../model/drivers.js';
 
 const shown = (amount) => (Math.abs(amount) < 0.5 ? dollars(0) : signedDollars(amount));
 
@@ -18,12 +18,9 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOn
   const [removed, setRemoved] = useState([]); // [{ id, title, before, after }]
   if (!drivers) return null;
   const { history, yours, total } = drivers;
-  const remove = ({ id, type, change, undo }) => {
-    setRemoved([
-      ...removed.filter((item) => item.id !== id),
-      { id, title, before: plan, after: undo },
-    ]);
-    onPlan(undo);
+  const remove = (edit) => {
+    setRemoved([...removed.filter(({ id }) => id !== edit.id), removedChange(plan, edit)]);
+    onPlan(edit.undo);
   };
   const addBack = ({ id, before, after }) => {
     setRemoved(removed.filter((item) => item.id !== id));

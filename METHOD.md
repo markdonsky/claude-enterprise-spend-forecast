@@ -18,9 +18,12 @@ This covers the math, the sources, and the tests behind the prototype. To run it
 - **The number of people is never predicted.** It stays the same unless you change it.
 - **Agents are separate from people,** because an agent can run without anyone asking it to. The one exception is Claude Ship, which can’t review more pull requests than Engineering opens.
 - **Planned changes** apply on top of the trends. Every kind has a first and last month: people, usage, models, an agent’s cost or model, and new agents. A change shorter than a month counts for part of it. A one-week shutdown in February, which has 28 days, is 25% less usage for that month. Every day counts the same, including weekends.
-- **A different model** changes the cost by as much as Anthropic’s list prices differ. That’s an estimate, because a model can also use more or fewer tokens. Haiku is priced at its rate for prompts up to 100,000 tokens, $0.10 per million input tokens. Longer prompts cost $0.50.
+- **A different model** changes the cost by as much as Anthropic’s list prices differ. That assumes the same amount of usage, but a model can use more or fewer tokens. It also doesn’t show whether the results would be as good. Haiku is priced at its rate for prompts up to 100,000 tokens, $0.10 per million input tokens. Longer prompts cost $0.50.
 - **If you extend the dates,** you choose whether changes that ran to the old last month continue or end there. What you planned for earlier months stays the same.
 - **When a month ends,** its actual spend replaces its forecast. An approved budget doesn’t change by itself.
+- **If spend is over or under budget partway through,** you can move the difference into the months left. The total doesn’t change. The running total then uses the adjusted months, and the approved amounts stay beside them.
+- **A budget below its forecast** can still be approved. The page first shows the shortfall, and which groups and agents could reach a spend limit, and about when. It assumes each one spends evenly through the month, and you have to confirm that the budget doesn’t cover the forecast.
+- **The forecast can’t aim for a spend target.** If you describe one, such as “keep spend below $4,000,” the page says so and adds only the other changes. Set the target as the budget instead.
 
 ## How sure it is
 
@@ -50,6 +53,7 @@ To check that an average is a fair way to forecast agents, I looked at the publi
 - **Claude Ship:** 3, 5, or 10 pull requests a month for each developer, based on published ranges from [LinearB](https://linearb.io/library/engineering-benchmarks-and-research) and [DX](https://getdx.com/blog/how-to-measure-ai-impact-engineering-team/).
 - **Other agents:** no benchmark exists, so the levels are placeholders.
 - **The descriptions are mine,** and so are the two levels between light, typical, and heavy.
+- **Heavy users** are an estimate, using the share of heavy users in the made-up sample organization. The forecast doesn’t depend on it, because the cost comes from the level you chose.
 - **Usage ramps up** over three months, in equal steps: 33%, 67%, and 100%. That’s my assumption. The closest evidence I found is [Microsoft’s finding](https://www.microsoft.com/en-us/worklab/ai-data-drop-the-11-by-11-tipping-point) that people saw improvements from Copilot after about 11 weeks. You can choose right away, 3, 6, or 12 months.
 - **The range** is 25% higher or lower for people, and 45% for agents.
 - **The recommended budget** is the high end of that range. With no history to show how likely a smaller buffer is to be enough, that’s my assumption. The page shows what it would add if one group used 25% more than planned, or one agent 45% more, and whether the buffer covers it. The recommended budget covers each of these on its own, because it allows for the same amounts.

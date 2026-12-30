@@ -66,7 +66,7 @@ const startingState = (companyId) => {
 };
 const startingPoint = () => ({
   version: STATE_VERSION,
-  openId: 'new',
+  openId: 'february', // it has usage, so all three steps have something to show
   organizations: { february: startingState('february'), new: startingState('new') },
 });
 const isCurrent = (saved) => saved?.version === STATE_VERSION;
@@ -114,7 +114,7 @@ export default function App({ saved }) {
           const forecast = all.organizations[org].forecasts.find((item) => item.name === name);
           show(org, { activeId: forecast?.id ?? null, tab, openAt });
         }}
-        onReset={() => setAll(startingPoint())}
+        onReset={() => setAll({ ...startingPoint(), openId: 'new' })}
       />
       {isHome ? (
         <div className="app">
@@ -203,7 +203,12 @@ function Organization({ state, setState }) {
     if (tab === 'track' && active.budget)
       return trackingMarkdown(
         active,
-        trackBudget({ company, budget: active.budget, result: view.result }),
+        trackBudget({
+          company,
+          budget: active.budget,
+          result: view.result,
+          carries: active.carries,
+        }),
       );
     return forecastMarkdown({ company, active, view });
   };

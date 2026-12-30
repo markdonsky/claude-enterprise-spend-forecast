@@ -3,7 +3,7 @@ import { averageSpend } from '../data/companies.js';
 import { dollarsAndCents, plural } from '../lib/format.js';
 import { sum } from '../lib/math.js';
 import { SEAT_FEE } from './constants.js';
-import { sharesOf } from './mix.js';
+import { modelEffect, sharesOf } from './mix.js';
 import { usersIn } from './people.js';
 import { EMPTY_PLAN, groupInfo, groupNames } from './plan.js';
 import { monthName, monthsBetween, totalFor } from './time.js';
@@ -96,13 +96,14 @@ export const agentRows = (company) => {
   };
 };
 
-/** "Estimate: $105 per person per month once usage has ramped up" */
+/** "Estimate: $105 per person per month once usage has ramped up", with any model changes included. */
 export function typicalUse(company, plan) {
   const names = groupNames(company, plan);
   const people = names.map((name) => usersIn(company, plan, name));
   const costs = names.map((name) => {
     const { costs: each } = groupInfo(company, plan, name);
-    return averageSpend(sharesOf(company, plan, name, 'split'), each);
+    const usual = averageSpend(sharesOf(company, plan, name, 'split'), each);
+    return usual * modelEffect(company, plan, name);
   });
   const typical = sum(costs.map((cost, i) => cost * people[i])) / (sum(people) || 1);
   const months = plan.adoption?.months ?? 1;

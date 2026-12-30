@@ -1,7 +1,7 @@
 import { plural, dollars } from '../../lib/format.js';
 import { splitByWeight, sum } from '../../lib/math.js';
 import { EVERYONE, USER_TYPES } from '../../model/constants.js';
-import { clearShares, setShares, sharesNow, sharesOf } from '../../model/mix.js';
+import { clearShares, modelEffect, setShares, sharesNow, sharesOf } from '../../model/mix.js';
 import { groupInfo, groupNames } from '../../model/plan.js';
 import { usersIn, usersToday } from '../../model/people.js';
 import { monthName, periodLabel } from '../../model/time.js';
@@ -29,8 +29,14 @@ export default function UsageLever({ company, plan, period, group, onPlan }) {
         usersIn(company, plan, name) * sharesOf(company, plan, name, 'split')[type] || 0.001,
     );
     return (
-      sum(names.map((name, i) => groupInfo(company, plan, name).costs[type] * sizes[i])) /
-      sum(sizes)
+      sum(
+        names.map(
+          (name, i) =>
+            groupInfo(company, plan, name).costs[type] *
+            modelEffect(company, plan, name) *
+            sizes[i],
+        ),
+      ) / sum(sizes)
     );
   };
   const parts = USER_TYPES.map(({ name, tags }, i) => ({

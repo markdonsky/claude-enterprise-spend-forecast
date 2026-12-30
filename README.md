@@ -6,14 +6,14 @@ Companies can see what Claude costs today, but not what it will cost as adoption
 
 ## See it in five minutes
 
-Select **Already using Claude** at the top. It’s a made-up company with 1,000 people and 13 agents.
+It opens with **Already using Claude**, a made-up company with 1,000 people and 13 agents.
 
 1. **See the problem.** Open **Q1 2027**, then **Track**. The quarter is heading $34,519 over budget, mostly because one agent did four times the work expected in January.
 2. **Plan the next quarter.** Open **Q2 2027**. The forecast is $1,044,185, and agents are about two-thirds of it.
 3. **Change the plan.** Select **Add a change** and describe one, such as “10 people join Engineering in April.”
-4. **Set the budget.** Open **Budget** and choose a buffer. The page shows whether it would have covered past periods.
+4. **Set the budget.** Open **Budget** and choose a buffer. The page shows whether it would have covered past periods. If you enter less than the forecast, it shows who could run out, and asks you to confirm before you approve it.
 
-Then select **New to Claude** to see how a company with no usage gets its first forecast.
+Then select **New to Claude** at the top to see how a company with no usage gets its first forecast.
 
 ## What’s real, and what isn’t
 

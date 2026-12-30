@@ -427,6 +427,32 @@ export function limitsByPart(budget) {
 export const stopDay = (limit, busy) =>
   busy > limit + 0.5 ? Math.max(1, Math.floor((DAYS_IN_MONTH * limit) / busy)) : null;
 
+/**
+ * What a budget that's less than its forecast leaves out, or null if it covers it:
+ * { short, share, parts: [{ name, forecast, budget, short, month, day, limit, expected }] }. Each part is a group or agent whose share of the budget is less
+ * than its forecast, largest first, with the first month its limit would run out and about when.
+ */
+export function shortfall({ amount, forecast, parts, plan, split, from }, lastActual) {
+  if (amount >= forecast - 0.5) return null;
+  const found = parts.map(({ name, months, seats, forecast: own }) => {
+    // A limit covers usage, not seats, and a finished month can't run out.
+    const usage = (list, i) => Math.max(0, list[i] - (seats?.[i] ?? 0));
+    const days = months.map((_, i) =>
+      from + i > lastActual ? stopDay(usage(plan[name], i), usage(months, i)) : null,
+    );
+    const i = days.findIndex((day) => day != null);
+    const part = { name, forecast: own, budget: split[name], short: own - split[name] };
+    if (i < 0) return { ...part, month: null, day: null };
+    const [limit, expected] = [usage(plan[name], i), usage(months, i)];
+    return { ...part, month: from + i, day: days[i], limit, expected };
+  });
+  return {
+    short: forecast - amount,
+    share: 1 - amount / forecast,
+    parts: found.filter(({ short }) => short >= 1).sort((a, b) => b.short - a.short),
+  };
+}
+
 /** What goes on the spend limit page, for every month the budget covers. */
 export const limitSchedule = ({ budget, scope }) =>
   Object.fromEntries(

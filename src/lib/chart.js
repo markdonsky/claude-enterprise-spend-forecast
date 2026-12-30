@@ -7,10 +7,12 @@ import { STARTING_PLAN } from '../model/forecasts.js';
 
 const MONTHS_SHOWN = 6; // of actual spend
 const STEPS = [
-  5e3, 1e4, 2e4, 25e3, 5e4, 1e5, 2e5, 25e4, 5e5, 1e6, 2e6, 25e5, 5e6, 1e7, 2e7, 25e6, 5e7, 1e8,
+  100, 200, 250, 500, 1e3, 2e3, 25e2, 5e3, 1e4, 2e4, 25e3, 5e4, 1e5, 2e5, 25e4, 5e5, 1e6, 2e6, 25e5,
+  5e6, 1e7, 2e7, 25e6, 5e7, 1e8,
 ];
 
-function axisFor(highest) {
+/** The top of a chart and the amounts to mark on its axis. */
+export function axisFor(highest) {
   // Past the largest step, use a power of ten, so there are never more than about 11 lines.
   const step = STEPS.find((size) => highest / size <= 5) ?? 10 ** Math.floor(Math.log10(highest));
   const top = Math.ceil((highest * 1.06) / step) * step;

@@ -24,14 +24,6 @@ export const signedDollars = (value) =>
 export const shortDollars = (value) =>
   Math.abs(value) >= 1e7 ? `$${(value / 1e6).toFixed(1)}M` : dollars(value);
 
-/** An amount that fits under a mark: $3.54M, or $208K. */
-export function tinyDollars(value) {
-  if (value < 1e4) return dollars(value);
-  if (value < 9.995e5) return `$${Math.round(value / 1e3)}K`;
-  const decimals = value < 1e7 ? 2 : value < 1e8 ? 1 : 0;
-  return `$${(value / 1e6).toFixed(decimals)}M`;
-}
-
 /** Rounds an estimate, so a range doesn't look more exact than it is. */
 export function roundEstimate(value) {
   const size = Math.abs(value);
@@ -61,7 +53,22 @@ export const plural = (value, one, many = one + 's') =>
   `${count(value)} ${value === 1 ? one : many}`;
 
 export const axisDollars = (value) =>
-  value >= 1e6 ? `$${value / 1e6}M` : value ? `$${value / 1e3}K` : '$0';
+  value >= 1e6 ? `$${value / 1e6}M` : value >= 1e3 ? `$${value / 1e3}K` : `$${value}`;
+
+/**
+ * Short labels for amounts shown together, such as the bars in one chart. Small amounts are exact. Larger ones are
+ * rounded, with a decimal only if two different amounts would otherwise look the same.
+ */
+export function dollarLabels(values) {
+  if (Math.max(...values) < 1e4) return dollars;
+  const short = (extra) => (value) => {
+    const [size, unit, digits] = value >= 9.995e5 ? [1e6, 'M', 2] : [1e3, 'K', 0];
+    return value < 1e3 ? dollars(value) : `$${(value / size).toFixed(digits + extra)}${unit}`;
+  };
+  const amounts = [...new Set(values.map(Math.round))];
+  const isClear = (label) => new Set(amounts.map(label)).size === amounts.length;
+  return isClear(short(0)) ? short(0) : short(1);
+}
 
 export const parseNumber = (text) => parseFloat(String(text).replace(/[^0-9.]/g, ''));
 

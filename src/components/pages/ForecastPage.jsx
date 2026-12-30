@@ -55,7 +55,10 @@ export default function ForecastPage({
   const [showing, setShowing] = useState(false);
 
   // Only an approved budget shows on the chart. Choosing one is the next step.
-  const shownBudgets = useMemo(() => (active.budget ? [active.budget] : []), [active.budget]);
+  const shownBudgets = useMemo(
+    () => (active.budget && budget ? [budget] : []),
+    [active.budget, budget],
+  );
   const tracked = useMemo(
     () => trackedAmounts({ company, plan, budget, isApproved }),
     [company, plan, budget, isApproved],

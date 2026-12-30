@@ -131,6 +131,14 @@ export function restoreEdit(current, before, after) {
   return next;
 }
 
+/** What to keep about a change when someone removes it, so it can be named and added back. */
+export const removedChange = (plan, { id, title, undo }) => ({
+  id,
+  title,
+  before: plan,
+  after: undo,
+});
+
 /** The plan with the given changes undone, one at a time, so each undo applies to the plan before it. */
 export function undoEdits(company, plan, ids) {
   let next = plan;

@@ -73,7 +73,11 @@
 }
 .drawer-amount small,
 .drawer-row small,
-.spend-row small,
+.spend-row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
 .drawer-facts,
 .budget-parts {
   margin: 14px 0 10px;

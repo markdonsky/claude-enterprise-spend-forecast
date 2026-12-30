@@ -23,6 +23,7 @@ import { monthName } from './time.js';
 const modelAt = (word) => MODELS.findIndex(({ short }) => short.toLowerCase() === word);
 const MODEL = /\b(fable|opus|sonnet|haiku)\b/g;
 const COST = /\$\s?\d|\b(costs?|pric(?:e|es|ey|ing))\b/;
+const IS_PRICE = /\b(costs?|pric(?:e|es|ey|ing)|rates?|fees?|pays?|per|each)\b/;
 const NEW_AGENT =
   /\bpilot\b|\bnew\b.*\bagents?\b|\b(launch|start|add|deploy|pilot|plan|introduce|roll(?:ing)? out)\w*\b.*\bagents?\b|\bagents?\b.*\b(starts?|launch(?:es)?|goes live|ramps? up)\b/;
 // "Release notes starts in May (500 runs at $2)" is an agent, even without the word.
@@ -205,6 +206,11 @@ function readModels(words, about, company, plan, months) {
 
 /** An agent's new cost, as an amount or compared with now. */
 function readCost(words, about, company, plan) {
+  if (about?.kind !== 'agent' && !IS_PRICE.test(words))
+    return {
+      problem:
+        'A dollar amount can’t be added on its own. Describe what changes instead, such as “10 people join Sales in May.”',
+    };
   if (about?.kind !== 'agent')
     return {
       problem:

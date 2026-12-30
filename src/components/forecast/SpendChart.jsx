@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CHART_COLORS as COLORS, chartData, ticksFor } from '../../lib/chart.js';
 import {
   axisDollars,
+  dollarLabels,
   dollars,
   roundEstimate,
   shortDollars,
@@ -34,6 +35,8 @@ export default function SpendChart({ company, period, result, usual, range, budg
   const today = points.filter(({ month }) => month <= Math.max(company.lastActual, -1)).length;
   const split = (today / points.length) * 100;
   const hasValues = points.length <= 12;
+  const ahead = points.filter(({ isActual }) => !isActual).map(({ total }) => total);
+  const label = dollarLabels(ahead.length ? ahead : [0]);
   const isComing = points.some((point) => point.usual);
   const shown = hovered != null && points[hovered];
 
@@ -116,6 +119,7 @@ export default function SpendChart({ company, period, result, usual, range, budg
               width={60 / points.length}
               y={y}
               upward={upward}
+              label={label}
               rangeLabel={i === points.length - 1 ? 'last' : points.length <= 15 && 'other'}
               hasValue={hasValues && upward && !point.isActual && !point.budget}
             />
@@ -142,7 +146,7 @@ export default function SpendChart({ company, period, result, usual, range, budg
 }
 
 /** One month: agents at the bottom, then people, then any buffer. Forecast months are lighter. */
-function Bar({ point, left, width, y, upward, hasValue, rangeLabel }) {
+function Bar({ point, left, width, y, upward, label, hasValue, rangeLabel }) {
   const { total, budget, range, isActual, usual } = point;
   // What's coming up is its own part of the bar. If it lowers spend, a dashed line shows the usual amount.
   const coming = usual ? total - usual.total : 0;
@@ -169,7 +173,7 @@ function Bar({ point, left, width, y, upward, hasValue, rangeLabel }) {
       </div>
       {hasValue && (
         <span className="bar-value num" style={{ left: `${left}%`, bottom: height(total) }}>
-          {axisDollars(Math.round(total / 1000) * 1000)}
+          {label(total)}
         </span>
       )}
       {coming < 0 && (
@@ -199,7 +203,7 @@ function Bar({ point, left, width, y, upward, hasValue, rangeLabel }) {
           className={`range-value num ${rangeLabel}`}
           style={{ left: `${left}%`, bottom: height(Math.max(range[1], budget ?? 0)) }}
         >
-          {axisDollars(Math.round(range[1] / 1000) * 1000)}
+          {label(roundEstimate(range[1]))}
         </span>
       )}
     </>

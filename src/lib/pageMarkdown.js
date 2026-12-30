@@ -147,7 +147,9 @@ export function limitsMarkdown({ active, schedule }) {
   );
 }
 
-export function trackingMarkdown(active, { budget, periods, spent, total, status }) {
+export function trackingMarkdown(active, tracked) {
+  const { budget, periods, rows, isCarried, spent, total, status } = tracked;
+  const now = (id) => rows.find((row) => row.id === id).budget;
   const chosen = periods.findLast(({ isFinished }) => isFinished) ?? periods[0];
   const { comparison } = chosen;
   return page(
@@ -155,7 +157,13 @@ export function trackingMarkdown(active, { budget, periods, spent, total, status
     `Covers: ${coverage(active.scope)}, ${rangeLabel(budget.from, budget.to)}`,
     `**${status}.** ${dollars(spent)} spent of ${dollars(budget.amount)}. Forecast total: ${dollars(total)}.`,
     table(
-      ['Period', 'Actual', 'Forecast', 'Budget', 'Variance from budget'],
+      [
+        'Period',
+        'Actual',
+        'Forecast',
+        ...(isCarried ? ['Approved budget', 'Budget now'] : ['Budget']),
+        `Variance from ${isCarried ? 'approved ' : ''}budget`,
+      ],
       periods.map((period) => [
         period.label,
         period.actual == null
@@ -163,6 +171,7 @@ export function trackingMarkdown(active, { budget, periods, spent, total, status
           : `${dollars(period.actual)}${period.isFinished ? '' : ' so far'}`,
         dollars(period.forecast),
         dollars(period.budget),
+        ...(isCarried ? [dollars(now(period.id))] : []),
         period.isFinished ? signedDollars(period.actual - period.budget) : '',
       ]),
     ),

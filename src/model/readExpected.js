@@ -232,6 +232,29 @@ export function readExpected(text, company, plan) {
   }));
 }
 
+// "Keep spend below $4,000" is a goal for the total, not a change to usage or to a price. "Below $1 per issue" is a price.
+const DOLLARS = String.raw`(?:a total of |about |around )?(?:\$\s?\d|\d[\d,.]*k? dollars\b)`;
+const TOTAL = String.raw`\b(?:spend|spending|total|bill|costs|forecast|usage)\b`;
+const GOAL = new RegExp(
+  [
+    String.raw`\b(?:under|below|beneath|less than|(?:no|not) (?:more|higher|greater) than|at most|within|max(?:imum)?(?: of)?|exceed(?:s|ing)?|go over|over|past)\s+${DOLLARS}`,
+    String.raw`\b(?:limit|cap|hold|keep)(?:s|ped|ed)?\b.*\b(?:to|at)\s+${DOLLARS}`,
+    String.raw`${TOTAL}.*\b(?:to|at|by)\s+${DOLLARS}`,
+  ].join('|'),
+);
+const ONE_PRICE = /\b(?:cost|price|rate|fee)\b/;
+const PER_ONE =
+  /\b(?:per|each|every|an?)\s+(?!month\b|quarter\b|year\b|week\b|day\b|person\b|total\b)[a-z]+/;
+export const SPEND_GOAL =
+  'This can’t build a forecast to meet a spend target. To cap spend, set the amount on the Budget tab. To lower the forecast, plan less usage or a different model.';
+export const isSpendGoal = (words) => {
+  const [goal] = words.match(GOAL) ?? [];
+  if (!goal) return false;
+  const after = words.slice(words.indexOf(goal) + goal.length);
+  const isPrice = ONE_PRICE.test(words) && !new RegExp(TOTAL).test(words);
+  return !isPrice && !PER_ONE.test(after) && !/^[\d,.]*\s+each\b/.test(after);
+};
+
 // What the page's own reader can't express. It says so, rather than adding something that isn't what was said.
 const BEYOND = [
   [
@@ -276,7 +299,11 @@ const BEYOND = [
   [/\blayoffs?\b|\blay off \d+(%| percent)/, 'Say how many people join or leave each group.'],
 ];
 /** Why part of a sentence can't be used, or null if it can. */
-export const beyond = (words) => BEYOND.find(([pattern]) => pattern.test(words))?.[1] ?? null;
+export const beyond = (words) => {
+  const found = BEYOND.find(([pattern]) => pattern.test(words))?.[1] ?? null;
+  const isQuestion = found === BEYOND[0][1];
+  return !isQuestion && isSpendGoal(words) ? SPEND_GOAL : found;
+};
 
 /** Sentences to start from. Only ones that fit this company and these months are offered. */
 export function examplesFor(company, plan) {

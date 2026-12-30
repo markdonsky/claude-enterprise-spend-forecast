@@ -1,5 +1,6 @@
 // One agent's settings. A new agent and an active one have the same ones, in the same order: how much work,
 // when it starts, then what it costs. Everything has a value already, so someone who isn't sure can leave it.
+import ModelNote from '../shared/ModelNote.jsx';
 import Calc from '../shared/Calc.jsx';
 import { agentRange } from '../../model/explain.js';
 import { useMemo, useState } from 'react';
@@ -260,6 +261,7 @@ export default function AgentSettings({ company, plan, period, weights, name, on
               </select>
             </label>
           )}
+          {plan.agentModels[name] != null && <ModelNote />}
           {!isNew && isRepriced && (
             <div className="agent-dates">
               <ChangeDates

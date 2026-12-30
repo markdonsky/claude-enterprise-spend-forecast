@@ -67,6 +67,8 @@ export default function SpendTable({
     [company, plan, result, parts, last, months],
   );
   const explain = forecastParts({ company, plan, result, weights });
+  const everyone = sum(rows.map(({ users }) => users));
+  const heavy = sum(rows.map(({ power }) => power));
   /** What a total, a heading, or a row is made of. */
   const partsOf = (items) => ({
     spend:
@@ -126,6 +128,16 @@ export default function SpendTable({
         </div>
       </div>
       <p className="muted">Select a group or agent to edit it.</p>
+      {company.isNew && heavy > 0 && (
+        <p className="muted">
+          There’s no usage yet, so heavy users are estimated. This assumes about{' '}
+          <Calc of={heavyUsers({ users: everyone, power: heavy }, true)}>
+            {sharePercent(heavy / everyone)}
+          </Calc>{' '}
+          of people will use Claude heavily, like the sample organization. The forecast doesn’t
+          depend on this number.
+        </p>
+      )}
       <div className="table-scroll">
         <table className="num sections">
           <thead>
@@ -135,8 +147,16 @@ export default function SpendTable({
                   key={id}
                   aria-sort={sort.by === id ? (sort.down ? 'descending' : 'ascending') : undefined}
                 >
-                  <button type="button" onClick={() => sortBy(id)}>
-                    {id === 'change' ? changeLabel : label}
+                  <button
+                    type="button"
+                    className={id === 'power' && company.isNew ? 'wraps' : undefined}
+                    onClick={() => sortBy(id)}
+                  >
+                    {id === 'change'
+                      ? changeLabel
+                      : id === 'power' && company.isNew
+                        ? 'Heavy users (estimated)'
+                        : label}
                     {sort.by === id && (sort.down ? ' ↓' : ' ↑')}
                   </button>
                 </th>
@@ -214,13 +234,16 @@ export default function SpendTable({
   );
 }
 
-const heavyUsers = ({ users, power }) => ({
+const heavyUsers = ({ users, power }, isNew) => ({
   lines: [
     { label: 'People', value: count(users) },
     { label: 'Share who are heavy users', value: sharePercent(power / users) },
   ],
   result: count(power),
-  label: 'Heavy users',
+  label: isNew ? 'Heavy users (estimated)' : 'Heavy users',
+  note: isNew
+    ? 'An estimate, because there’s no usage yet. The share comes from the made-up sample organization.'
+    : undefined,
 });
 
 function Numbers({ row, isNew }) {
@@ -228,7 +251,7 @@ function Numbers({ row, isNew }) {
   return (
     <>
       <td>{row.users ? count(row.users) : ''}</td>
-      <td>{row.users ? <Calc of={heavyUsers(row)}>{count(row.power)}</Calc> : ''}</td>
+      <td>{row.users ? <Calc of={heavyUsers(row, isNew)}>{count(row.power)}</Calc> : ''}</td>
       <td>
         <Calc of={row.parts.spend}>{dollars(row.spend)}</Calc>
       </td>

@@ -1,6 +1,6 @@
 // Percentages in a plan: each group's mix of models, and of light, typical, and heavy users. They start at the recent
 // mix and carry on its trend.
-import { averageSpend } from '../data/companies.js';
+import { averageSpend, mixPrice } from '../data/companies.js';
 import { clamp, sum } from '../lib/math.js';
 import { EVERYONE } from './constants.js';
 import { usersIn } from './people.js';
@@ -103,6 +103,18 @@ export function sharesInMonth(company, plan, name, kind, month) {
     usualShares(company, plan, name, kind, m),
   );
   return sharesAround(change.value, predicted, usual);
+}
+
+/**
+ * How much someone's own model changes multiply a group's usage by, in the forecast's last month. 1 means no change, so
+ * anything that shows a cost per person can include them.
+ */
+export function modelEffect(company, plan, name) {
+  const [, last] = plan.span;
+  const price = (some) => mixPrice(sharesInMonth(company, some, name, 'models', last));
+  const { models, ...others } = plan.groups[name] ?? {};
+  if (!models) return 1;
+  return price(plan) / price({ ...plan, groups: { ...plan.groups, [name]: others } });
 }
 
 /** Percentages by user type ("split") or by model ("models"), on average over the forecast. For everyone, it's the weighted average. */

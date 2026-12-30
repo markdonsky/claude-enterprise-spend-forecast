@@ -139,10 +139,12 @@ function Bars({ bars, room, isPast }) {
   return (
     <div className="buffer-bars">
       <div className="buffer-key" aria-hidden="true">
-        <span style={{ left: width(1) }} className="to-left">
+        <span style={{ left: width(1) }} className={budget < 1 ? '' : 'to-left'}>
           Forecast
         </span>
-        <span style={{ left: width(budget) }}>Budget</span>
+        <span style={{ left: width(budget) }} className={budget < 1 ? 'to-left' : ''}>
+          Budget
+        </span>
       </div>
       <ul>
         {bars.map(({ name, over, before, after }) => (

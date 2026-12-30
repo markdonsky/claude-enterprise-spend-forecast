@@ -44,9 +44,13 @@ export const spentByMonth = (company, budget) =>
     .filter((month) => month <= company.lastActual)
     .map((month) => spendInMonth(company.past[inYear(month)]));
 
-/** `context` is { company, budget, result }. The result is the latest forecast, if it covers these months. */
+/**
+ * `context` is { company, budget, result, carries }. The result is the latest forecast, if it covers these months.
+ * With `carries`, someone chose to move the difference so far to the months left, so each row's `budget` is its
+ * adjusted amount. `before` is always what was approved, and `carried` is what the adjustment would give it.
+ */
 export function trackBudget(context) {
-  const { company, budget, result } = context;
+  const { company, budget, result, carries = false } = context;
   const months = monthsBetween(budget.from, budget.to);
   const periods = months.map((month) => trackPeriod(context, month));
 
@@ -64,17 +68,20 @@ export function trackBudget(context) {
   const gap = spent - sum(past.map((month) => budgetInMonth(budget, month)));
   const carried = adjustBudget(budget, past.map(spendIn), result);
   const isPartway = past.length > 0 && past.length < months.length;
+  const isCarried = Boolean(carries) && isPartway && carried !== budget;
+  const given = isCarried ? carried : budget;
   const rows = months.map((month, i) => ({
     id: month,
     label: monthName(month),
     before: budget.monthly[i],
     carried: carried.monthly[i],
+    budget: given.monthly[i],
     spend: i < past.length ? spendIn(month) : latest(month),
     isActual: i < past.length,
   }));
 
   // Groups and agents forecast to go over their own part of a later month, even if the month's total is fine.
-  const short = Object.entries(budget.plan)
+  const short = Object.entries(given.plan)
     .map(([name, plan]) => {
       const spend = (result?.groups[name] ?? result?.agents[name])?.total;
       const over = months.flatMap((month, i) =>
@@ -95,6 +102,7 @@ export function trackBudget(context) {
     rows,
     gap,
     isPartway,
+    isCarried,
     short,
     spent,
     total,

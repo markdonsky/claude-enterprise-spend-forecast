@@ -34,6 +34,27 @@ h2 .muted {
   vertical-align: middle;
 }
 /* ----- approval ----- */
+.shortfall {
+  margin: 16px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+}
+.shortfall b {
+  font-weight: 500;
+}
+.shortfall ul {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+}
+.shortfall li {
+  margin: 3px 0;
+}
+.shortfall label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
 .activity {
   margin: 12px 0 0;
   padding: 0;
