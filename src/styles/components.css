@@ -329,7 +329,7 @@ td input[type='text'] {
   position: absolute;
   z-index: 3;
   top: -6px;
-  width: 250px;
+  width: 280px;
   margin-left: 12px;
   padding: 10px 12px;
   border-radius: 10px;
@@ -367,6 +367,94 @@ td input[type='text'] {
 }
 .tooltip .link {
   color: inherit;
+}
+/* In the chart's tooltip, why a forecast month differs from the one before, in the same groups as the list. */
+.tooltip .tooltip-why {
+  display: block;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--inverse) 30%, transparent);
+}
+.tooltip .tooltip-change {
+  font-weight: 500;
+}
+.tooltip .tooltip-group {
+  display: block;
+  margin-top: 6px;
+}
+.tooltip .tooltip-group-head {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.tooltip .tooltip-reason span:first-child {
+  padding-left: 8px;
+}
+/* Where a planned agent or change starts: a line at the start of its month, with a flag to point at. */
+.start-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border-left: 1px solid color-mix(in srgb, #d97757 70%, transparent);
+  pointer-events: none;
+}
+.start-flag {
+  position: absolute;
+  top: 26px; /* a row below "Today" */
+  left: -12px;
+  display: grid;
+  place-items: center;
+  width: 24px; /* a larger target than it looks */
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: help;
+  pointer-events: auto;
+}
+.start-flag::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #d97757;
+  background: var(--surface);
+  transform: rotate(45deg);
+  transition: background 0.15s;
+}
+.start-flag:hover::before,
+.start-flag:focus-visible::before {
+  background: #d97757;
+}
+.start-flag:focus-visible {
+  outline: none;
+}
+.start-tip {
+  position: absolute;
+  top: 52px;
+  left: 0;
+  display: none;
+  width: max-content;
+  max-width: 22em;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--inverse);
+  font-size: 13px;
+  line-height: 1.35;
+  transform: translateX(-50%);
+}
+.start-tip b,
+.start-tip span {
+  display: block;
+}
+.start-tip b {
+  margin-bottom: 2px;
+}
+.start-flag:hover + .start-tip,
+.start-flag:focus-visible + .start-tip {
+  display: block;
 }
 /* In the chart's tooltip, the total sits under a line, below the parts it adds up. */
 .tooltip .tooltip-total {

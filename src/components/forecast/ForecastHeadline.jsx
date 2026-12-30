@@ -1,6 +1,7 @@
-import { budgetSum, difference, rangeParts } from '../../model/explain.js';
+import { budgetSum, difference, rangeParts, worstMiss } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
-import { dollars, roundEstimate } from '../../lib/format.js';
+import { atLevel, growthParts } from './Drivers.jsx';
+import { dollars, missPercent, roundEstimate } from '../../lib/format.js';
 import { isUpward } from '../../model/range.js';
 import { periodLabel } from '../../model/time.js';
 
@@ -16,6 +17,7 @@ export default function ForecastHeadline({
   onDates,
   onTrack,
   parts,
+  drivers,
 }) {
   const approved = active.budget?.amount;
   const gap = amount - approved;
@@ -35,6 +37,12 @@ export default function ForecastHeadline({
       <p className="big" aria-live="polite">
         <Calc of={parts}>{dollars(amount)}</Calc>
       </p>
+      {drivers && Math.abs(drivers.total) >= 0.5 && (
+        <p className="growth-line">
+          <Calc of={growthParts(drivers)}>{dollars(Math.abs(drivers.total))}</Calc>{' '}
+          {drivers.total > 0 ? 'more' : 'less'} than {atLevel(drivers)}
+        </p>
+      )}
       {approved && (
         <p>
           <b className={gap > 0.5 ? 'over' : ''}>
@@ -71,6 +79,9 @@ export default function ForecastHeadline({
           ) : (
             <>
               High estimate: <Calc of={() => rangeParts(range)}>{estimate(range.high)}</Calc>
+              {worstMiss(range) != null &&
+                `, if ${range.spent ? 'the months left run' : 'spend runs'} about ${missPercent(worstMiss(range))} over, like the worst past forecast`}
+              {range.added > 0 && ', plus room for agents on a new model'}.
             </>
           )}
         </p>

@@ -3,8 +3,8 @@ import { splitByWeight, sum } from '../../lib/math.js';
 import { EVERYONE, USER_TYPES } from '../../model/constants.js';
 import { clearShares, setShares, sharesNow, sharesOf } from '../../model/mix.js';
 import { groupInfo, groupNames } from '../../model/plan.js';
-import { usersIn } from '../../model/people.js';
-import { periodLabel } from '../../model/time.js';
+import { usersIn, usersToday } from '../../model/people.js';
+import { monthName, periodLabel } from '../../model/time.js';
 import SplitBar from '../shared/SplitBar.jsx';
 
 const COLORS = ['#CFE0F5', '#86ADDD', '#2F5F9E'];
@@ -16,6 +16,11 @@ export default function UsageLever({ company, plan, period, group, onPlan }) {
   const isNew = company.isNew || (!company.groups[group] && group !== EVERYONE);
   const now = isNew ? null : sharesNow(company, group, 'split');
   const users = splitByWeight(split, usersIn(company, plan, group));
+  // The counts are at the end of the forecast. Say so when that isn't how many there are today.
+  const byEnd =
+    !isNew && usersIn(company, plan, group) !== usersToday(company, plan, group)
+      ? ` by ${monthName(plan.span[1])}`
+      : '';
 
   /** What each type of user spends now, weighted by where those users are. */
   const costOf = (type) => {
@@ -34,7 +39,7 @@ export default function UsageLever({ company, plan, period, group, onPlan }) {
     share: split[i],
     color: COLORS[i],
     textColor: i === 2 ? '#fff' : '#141413',
-    note: `${now ? `${Math.round(now[i])}% now. ` : ''}${plural(users[i], 'person', 'people')}, about ${dollars(costOf(i))} per person per month`,
+    note: `${now ? `${Math.round(now[i])}% now. ` : ''}${plural(users[i], 'person', 'people')}${byEnd}, about ${dollars(costOf(i))} per person per month`,
   }));
   return (
     <div className="split-control">

@@ -1,9 +1,9 @@
 // Turns a forecast into a budget, records its approval, and hands it to spend limits. The page explains the
 // difference first: a forecast is what someone expects to spend, and a budget is what they ask for.
-import { budgetSum, difference, overBy } from '../../model/explain.js';
+import { budgetSum, difference, overBy, rangeParts } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo, useState } from 'react';
-import { count, dollars, signedDollars } from '../../lib/format.js';
+import { count, dollars, roundEstimate, signedDollars } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
 import { largestVariances, spendInMonth, varianceDetail } from '../../model/actuals.js';
 import { changeBudget, limitsByPart } from '../../model/budgets.js';
@@ -255,6 +255,13 @@ function Buffer({ budget, range, onChoose, onAmount }) {
   return (
     <div className="buffer-choice num">
       <h3>How much buffer do you want?</h3>
+      {range.tests?.length > 0 && (
+        <p className="muted">
+          The forecast’s high estimate is{' '}
+          <Calc of={() => rangeParts(range)}>{dollars(roundEstimate(range.high))}</Calc>, if spend
+          runs as far over as the worst past forecast. Choose how much of that to cover.
+        </p>
+      )}
       {most > 0 && (
         <>
           <Slider

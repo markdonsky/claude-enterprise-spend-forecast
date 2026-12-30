@@ -48,6 +48,15 @@ export const curlyQuotes = (text) =>
 
 export const count = (value) => (Math.round(value * 10) / 10).toLocaleString('en-US');
 
+/**
+ * How far spend was from a past forecast, in whole percents, so it reads the same everywhere and doesn't look more
+ * certain than it is: "29%", or "less than 1%".
+ */
+export const missPercent = (share) => {
+  const whole = Math.round(Math.abs(share) * 100);
+  return whole < 1 ? 'less than 1%' : `${whole}%`;
+};
+
 export const plural = (value, one, many = one + 's') =>
   `${count(value)} ${value === 1 ? one : many}`;
 

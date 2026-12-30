@@ -565,6 +565,11 @@ main > .back {
   margin: 0;
   white-space: nowrap;
 }
+.list-row .spent-so-far {
+  display: block;
+  margin-top: 4px;
+  white-space: nowrap;
+}
 @media (max-width: 640px) {
   .months-done {
     justify-content: flex-end;

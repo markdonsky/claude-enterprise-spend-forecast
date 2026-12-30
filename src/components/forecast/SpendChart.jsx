@@ -10,8 +10,9 @@ import {
 import { clamp } from '../../lib/math.js';
 import { isUpward } from '../../model/range.js';
 import { LegendItem } from '../shared/ui.jsx';
+import { monthLabel, monthName } from '../../model/time.js';
 
-export default function SpendChart({ company, period, result, usual, range, budgets }) {
+export default function SpendChart({ company, period, result, usual, range, budgets, reasons }) {
   const [hovered, setHovered] = useState(null);
   const chart = useMemo(
     () => chartData({ company, period, result, usual, range, budgets }),
@@ -75,6 +76,34 @@ export default function SpendChart({ company, period, result, usual, range, budg
               <i style={{ left: `${split}%` }} />
             </div>
           )}
+          {points.map((point, i) => {
+            const starts = reasons?.[point.month]?.starts;
+            if (!starts?.length) return null;
+            const edge = (i / points.length) * 100;
+            return (
+              <div
+                key={`start-${point.month}`}
+                className={edge > 50 ? 'start-line before' : 'start-line'}
+                style={{ left: `${edge}%` }}
+              >
+                <button
+                  type="button"
+                  className="start-flag"
+                  aria-label={startText(starts, point.month)}
+                  onPointerMove={(event) => {
+                    event.stopPropagation();
+                    setHovered(null);
+                  }}
+                />
+                <span className="start-tip" role="tooltip">
+                  <b>Starting in {monthLabel(point.month)}</b>
+                  {starts.map((start) => (
+                    <span key={start}>{start}</span>
+                  ))}
+                </span>
+              </div>
+            );
+          })}
           {points.map((point, i) => (
             <Bar
               key={point.month}
@@ -87,7 +116,9 @@ export default function SpendChart({ company, period, result, usual, range, budg
               hasValue={hasValues && upward && !point.isActual && !point.budget}
             />
           ))}
-          {shown && <Tooltip point={shown} left={x(hovered)} upward={upward} />}
+          {shown && (
+            <Tooltip point={shown} left={x(hovered)} upward={upward} why={reasons?.[shown.month]} />
+          )}
         </div>
       </div>
       <AxisLabels ticks={ticksFor(points)} />
@@ -175,7 +206,7 @@ function Bar({ point, left, width, y, upward, hasValue, rangeLabel }) {
  * The parts come first and add up to the total below them. Each part is rounded from the rounded totals, so the
  * dollars shown always add up.
  */
-function Tooltip({ point, left, upward }) {
+function Tooltip({ point, left, upward, why }) {
   const estimate = (value) => shortDollars(roundEstimate(value));
   const before = point.usual ?? point;
   const [total, usual, agents] = [point.total, before.total, before.agents].map(Math.round);
@@ -206,6 +237,30 @@ function Tooltip({ point, left, upward }) {
         {parts.map((part) => row(part))}
         {row([point.type, dollars(total)], 'tooltip-total')}
         {others.map((other, i) => row(other, i ? '' : 'tooltip-after'))}
+        {why && (
+          <div className="tooltip-why">
+            {row(
+              [
+                `${why.change >= 0 ? 'Up' : 'Down'} from ${monthName(point.month - 1)}`,
+                signedDollars(why.change),
+              ],
+              'tooltip-change',
+            )}
+            {[
+              ['From your past usage', why.history],
+              ['Your changes', why.yours],
+            ]
+              .filter(([, { total }]) => Math.abs(total) >= 0.5)
+              .map(([title, { total, reasons }]) => (
+                <div key={title} className="tooltip-group">
+                  {row([title, signedDollars(total)], 'tooltip-group-head')}
+                  {reasons.map(({ label, amount }) =>
+                    row([label, signedDollars(amount)], 'tooltip-reason'),
+                  )}
+                </div>
+              ))}
+          </div>
+        )}
       </div>
     </>
   );
@@ -223,3 +278,6 @@ function AxisLabels({ ticks }) {
     </div>
   );
 }
+
+/** "Starting in April 2027: Customer outreach, a new agent. Sales: 100 people added by June." */
+const startText = (starts, month) => `Starting in ${monthLabel(month)}: ${starts.join('. ')}.`;

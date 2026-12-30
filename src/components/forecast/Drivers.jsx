@@ -1,0 +1,161 @@
+// On the forecast page: why the forecast is higher than the latest month, in two groups. First what past usage
+// predicts, then the changes someone added. A prediction someone adjusted says so and can be reset, and each
+// change can be opened or removed. A removed change stays listed until the page closes, so it can be added back.
+import { useState } from 'react';
+import Calc from '../shared/Calc.jsx';
+import { dollars, signedDollars } from '../../lib/format.js';
+import { difference } from '../../model/explain.js';
+import { restoreEdit, undoEdits } from '../../model/drivers.js';
+import { describe } from '../../model/planned.js';
+
+const shown = (amount) => (Math.abs(amount) < 0.5 ? dollars(0) : signedDollars(amount));
+
+const HISTORY_NOTE =
+  'Predicted from the last 13 months of usage. Each part is measured on top of the ones before it, so together they add up to the subtotal.';
+const YOURS_NOTE =
+  'How much this change adds. Changes are measured one after another, so together they add up to the subtotal.';
+
+export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
+  const [removed, setRemoved] = useState([]); // [{ id, title, before, after }]
+  if (!drivers) return null;
+  const { history, yours, total } = drivers;
+  const remove = ({ id, title, undo }) => {
+    setRemoved([
+      ...removed.filter((item) => item.id !== id),
+      { id, title, before: plan, after: undo },
+    ]);
+    onPlan(undo);
+  };
+  const addBack = ({ id, before, after }) => {
+    setRemoved(removed.filter((item) => item.id !== id));
+    onPlan(restoreEdit(plan, before, after));
+  };
+  // Once a change is back, by Add back or by adding it again, it isn't listed as removed.
+  const gone = removed.filter(({ id }) => !yours.rows.some((row) => row.id === id));
+  const openChange = ({ row, item }) =>
+    onOpen(
+      row ?? {
+        view: 'change',
+        kind: item.add != null ? 'add' : undefined,
+        title: 'Edit change',
+        item,
+        key: `edit ${item.id}`,
+      },
+    );
+  return (
+    <section className="drivers num" aria-labelledby="drivers-title">
+      <div className="drivers-head">
+        <h3 id="drivers-title">What’s driving growth</h3>
+        <Calc of={growthParts(drivers)}>{signedDollars(total)}</Calc>
+        <span className="driver-action" />
+      </div>
+
+      <div className="drivers-group">
+        <h4>From your past usage</h4>
+        <Calc quiet of={{ lines: [], note: HISTORY_NOTE }}>
+          {shown(history.total)}
+        </Calc>
+        <span className="driver-action" />
+      </div>
+      {history.rows.map(({ id, label, note, amount, place, adjusted }) => (
+        <div key={id} className="driver">
+          <button type="button" disabled={!place} onClick={() => onOpen(place)}>
+            <span>
+              {label}
+              <small>{note}</small>
+              {adjusted && <small className="adjusted-note">{adjusted.note}</small>}
+            </span>
+            <span>
+              <Calc quiet of={{ lines: [], note: HISTORY_NOTE }}>
+                {shown(amount)}
+              </Calc>
+            </span>
+          </button>
+          {adjusted ? (
+            <button
+              type="button"
+              className="link driver-action"
+              aria-label={`Reset ${label} to your history`}
+              onClick={() => onPlan(undoEdits(company, plan, adjusted.ids))}
+            >
+              Reset
+            </button>
+          ) : (
+            <span className="driver-action" />
+          )}
+        </div>
+      ))}
+
+      <div className="drivers-group">
+        <h4>Your changes</h4>
+        <Calc quiet of={{ lines: [], note: YOURS_NOTE }}>
+          {shown(yours.total)}
+        </Calc>
+        <span className="driver-action" />
+      </div>
+      {!yours.rows.length && !gone.length && (
+        <p className="muted drivers-empty">
+          None yet. Add a change you expect, such as new hires, a busy month, or a new agent.
+        </p>
+      )}
+      {yours.rows.map((edit) => {
+        const { id, title, item, amount, undo } = edit;
+        const summary = item && describe(company, undo, item);
+        return (
+          <div key={id} className="driver">
+            <button type="button" onClick={() => openChange(edit)}>
+              <span>
+                {title}
+                {summary && summary !== title && <small>{summary}</small>}
+              </span>
+              <span>
+                <Calc quiet of={{ lines: [], note: YOURS_NOTE }}>
+                  {shown(amount)}
+                </Calc>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="link driver-action"
+              aria-label={`Remove: ${title}`}
+              onClick={() => remove(edit)}
+            >
+              Remove
+            </button>
+          </div>
+        );
+      })}
+      {gone.map((item) => (
+        <div key={item.id} className="driver removed">
+          <span className="driver-removed">
+            <s>{item.title}</s>
+            <small>Removed</small>
+          </span>
+          <button
+            type="button"
+            className="link driver-action"
+            aria-label={`Add back: ${item.title}`}
+            onClick={() => addBack(item)}
+          >
+            Add back
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+const MONTHS = ['one month', 'two months', 'three months'];
+/** "three months at January 2027’s level" */
+export const atLevel = ({ months, label }) =>
+  `${MONTHS[months - 1] ?? `${months} months`} at ${label}’s level`;
+
+/** The forecast, minus the same months at the latest actual level. */
+export const growthParts = (drivers) =>
+  difference(
+    'Forecast',
+    drivers.baseline + drivers.total,
+    atLevel(drivers)[0].toUpperCase() + atLevel(drivers).slice(1),
+    drivers.baseline,
+    `${drivers.label} cost ${dollars(drivers.latest)}.`,
+  );

@@ -1,7 +1,7 @@
 import { newModelParts, overBy, testActual, testForecast } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { BENCHMARKS } from '../../data/benchmarks.js';
-import { dollars, plural } from '../../lib/format.js';
+import { dollars, missPercent, plural } from '../../lib/format.js';
 import { pastTests } from '../../model/actuals.js';
 import { MONTH_NAMES } from '../../model/time.js';
 
@@ -53,10 +53,10 @@ export default function Calculation({ company, range, parts }) {
 const GOAL = 0.15;
 const isClose = ({ miss }) => Math.abs(miss) <= GOAL;
 /** How far actual spend was from a forecast, such as "29% over". */
-function missText({ miss }) {
-  const size = Math.round(Math.abs(miss) * 100);
-  return `${size < 1 ? 'Less than 1' : size}% ${miss < 0 ? 'under' : 'over'}`;
-}
+const missText = ({ miss }) => {
+  const text = `${missPercent(miss)} ${miss < 0 ? 'under' : 'over'}`;
+  return text[0].toUpperCase() + text.slice(1);
+};
 
 /** Past forecasts made as far ahead as this one, next to ones made just before the same months. */
 function PastForecasts({ company, tests }) {

@@ -10,7 +10,14 @@ import { dollars } from '../../lib/format.js';
 import { forecast } from '../../model/forecast.js';
 import { datesOf, nextQuarter, scopeLabel, stageOf } from '../../model/forecasts.js';
 import { forecastRange } from '../../model/range.js';
-import { monthName, periodMonths, periodWeights } from '../../model/time.js';
+import {
+  monthLabel,
+  monthName,
+  monthsBetween,
+  periodMonths,
+  periodWeights,
+} from '../../model/time.js';
+import { spendInMonth } from '../../model/actuals.js';
 import { trackBudget } from '../../model/tracking.js';
 import DeleteForecast from '../shared/DeleteForecast.jsx';
 import { forecastSummary } from '../forecast/Rows.jsx';
@@ -37,7 +44,16 @@ function summarize(companyId, item) {
     : forecastParts({ company, plan: item.plan, result, weights: periodWeights(item.period) })
         .total;
   const summary = item.isPast ? null : forecastSummary(company, item.plan, result);
-  return { item, amount, parts, summary, stage: stageOf(company, item), start: startOf(item) };
+  const stage = stageOf(company, item);
+  // For a forecast under way: what each finished month actually cost.
+  const spent =
+    stage.id === 'progress'
+      ? monthsBetween(periodMonths(item.period)[0], company.lastActual).map((month) => ({
+          label: `${monthLabel(month)} spend`,
+          value: spendInMonth(company.past[month + 12]),
+        }))
+      : null;
+  return { item, amount, parts, summary, stage, spent, start: startOf(item) };
 }
 const startOf = ({ isPast, period }) => (isPast ? -12 : periodMonths(period)[0]);
 
@@ -304,11 +320,14 @@ function Summary({ id, item, summary }) {
   );
 }
 
-function Row({ item, amount, parts, summary, stage, onOpen, onDelete }) {
+function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
   const [isDeleting, setDeleting] = useState(false);
   const { name, isPast, budget } = item;
   const gap = budget && amount - budget.amount;
   const isTracking = budget && ['progress', 'complete'].includes(stage.id);
+  const isUnderWay = stage.id === 'progress';
+  const size = `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'}`;
+  // While months are left, the gap is where spend is heading, not where it is.
   const difference =
     Math.abs(gap) < 0.5 ? 'On budget' : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'}`;
   const Open = ({ part, label, className = '', children }) => (
@@ -340,6 +359,14 @@ function Row({ item, amount, parts, summary, stage, onOpen, onDelete }) {
       <span>
         <span className={`status ${stage.id}`}>{stage.label}</span>
         {stage.total && <Progress {...stage} />}
+        {spent && (
+          <small className="spent-so-far">
+            <Calc quiet of={sumOf(spent)}>
+              {dollars(spent.reduce((total, { value }) => total + value, 0))}
+            </Calc>{' '}
+            spent so far
+          </small>
+        )}
       </span>
       <span>
         <Open part="forecast" label={`${name} forecast: ${dollars(amount)}`}>
@@ -348,6 +375,7 @@ function Row({ item, amount, parts, summary, stage, onOpen, onDelete }) {
           </Calc>
         </Open>
         {isPast && <small>Actual spend</small>}
+        {isUnderWay && <small>Expected by {monthName(budget.to)}</small>}
       </span>
       <span>
         {budget ? (
@@ -371,7 +399,7 @@ function Row({ item, amount, parts, summary, stage, onOpen, onDelete }) {
           <Open
             part="track"
             className={gap > 0.5 ? 'over' : ''}
-            label={`Track ${name}: ${difference}`}
+            label={`Track ${name}: ${difference}${isUnderWay ? ' at the current pace' : ''}`}
           >
             <Calc
               quiet
@@ -381,6 +409,7 @@ function Row({ item, amount, parts, summary, stage, onOpen, onDelete }) {
             </Calc>
           </Open>
         )}
+        {isTracking && isUnderWay && <small>At the current pace</small>}
       </span>
       <More label={`More actions for ${name}`}>
         <button type="button" onClick={() => setDeleting(true)}>

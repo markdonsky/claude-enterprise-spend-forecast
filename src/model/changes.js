@@ -19,7 +19,7 @@ const subtract = (after, before) => after.map((value, month) => value - before[m
  * For groups: user types, models, then new users. For agents: their
  * work, model, and cost, then agents that haven't started yet.
  */
-function listEffects(company, plan) {
+export function listEffects(company, plan) {
   const effects = [];
   const walk = (name, steps, forecastWith) => {
     const applied = [];

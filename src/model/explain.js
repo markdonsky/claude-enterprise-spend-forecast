@@ -5,7 +5,14 @@
 //   total:  the dollars the lines add up to
 //   result: the answer in words, when it isn't a sum, such as "2% per month". `label` says how it was worked out
 import { NEW_AGENTS } from '../data/agents.js';
-import { count, dollars, dollarsAndCents, plural, roundEstimate } from '../lib/format.js';
+import {
+  count,
+  dollars,
+  dollarsAndCents,
+  missPercent,
+  plural,
+  roundEstimate,
+} from '../lib/format.js';
 import { sum } from '../lib/math.js';
 import { forecastFromPast, spendInMonth } from './actuals.js';
 import { latestSpend } from './breakdown.js';
@@ -229,6 +236,11 @@ export const newModelParts = ({ added }) => ({
 });
 
 /** The high estimate, or both ends of the range. The amounts shown are rounded. */
+/** The worst past miss behind a high estimate, as a share of the months left, or null without past tests. */
+export function worstMiss({ tests, estimate, spent, added, high }) {
+  return tests?.length ? (high - estimate - added) / (estimate - spent) : null;
+}
+
 export function rangeParts(range, isRange) {
   const { estimate, spent, added, high, low, tests, isUntested } = range;
   const shown = (value) => dollars(roundEstimate(value));
@@ -256,7 +268,9 @@ export function rangeParts(range, isRange) {
     lines: [
       line('Forecast', estimate),
       line(
-        tests.length ? `${sharePercent(extra / open)} of ${dollars(open)}` : 'Room for error',
+        tests.length
+          ? `About ${missPercent(extra / open)} more, like the worst past forecast`
+          : 'Room for error',
         extra,
       ),
       ...(added > 0 ? [line('Agents on a new model', added)] : []),
@@ -264,7 +278,7 @@ export function rangeParts(range, isRange) {
     label: 'High estimate, rounded',
     result: shown(high),
     note: tests.length
-      ? `${sharePercent(extra / open)} is the furthest spend went over a past forecast made this far ahead.${spent ? ' It applies only to months that haven’t ended.' : ''}`
+      ? `Past forecasts made this far ahead were tested against actual spend. The worst was ${missPercent(extra / open)} over${spent ? `, so the months left, ${dollars(open)}, could run that far over` : ''}.`
       : 'Based on how far spend went over past forecasts, which grows for later months.',
   };
 }

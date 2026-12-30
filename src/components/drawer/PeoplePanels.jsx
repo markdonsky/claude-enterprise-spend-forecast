@@ -107,7 +107,15 @@ export function Group(props) {
   const planned = props.result.groups[name].users[plan.span[1]];
   return (
     <>
-      <Setting title="People" value={!isNew && plural(now, 'person', 'people')}>
+      <Setting
+        title="People"
+        value={
+          !isNew &&
+          (planned === now
+            ? plural(now, 'person', 'people')
+            : `${count(now)} now, ${count(planned)} by ${monthName(plan.span[1])}`)
+        }
+      >
         {isNew ? (
           <div className="side-by-side">
             <label className="stacked">
@@ -140,7 +148,7 @@ export function Group(props) {
             text={`${monthLabel(company.lastActual)}. ${
               planned === now
                 ? 'This stays the same unless you plan a change.'
-                : `With planned changes, ${count(planned)} by ${monthName(plan.span[1])}.`
+                : `Your changes ${planned > now ? 'add' : 'remove'} ${plural(Math.abs(planned - now), 'person', 'people')}, for ${count(planned)} by ${monthName(plan.span[1])}.`
             }`}
           />
         )}

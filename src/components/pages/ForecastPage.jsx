@@ -6,10 +6,11 @@ import { EVERYONE } from '../../model/constants.js';
 import { withPeriod } from '../../model/forecasts.js';
 import { monthLabel, periodLabel, todayFor } from '../../model/time.js';
 import BudgetLine from '../forecast/BudgetLine.jsx';
+import Drivers from '../forecast/Drivers.jsx';
+import { growthDrivers, monthReasons } from '../../model/drivers.js';
 import Calculation from '../forecast/Calculation.jsx';
 import ForecastHeadline from '../forecast/ForecastHeadline.jsx';
 import ItemDrawer from '../drawer/ItemDrawer.jsx';
-import PlannedChanges from '../forecast/PlannedChanges.jsx';
 import Rows from '../forecast/Rows.jsx';
 import { trackedAmounts } from '../../model/breakdown.js';
 import SpendChart from '../forecast/SpendChart.jsx';
@@ -42,6 +43,11 @@ export default function ForecastPage({
   useEffect(() => {
     if (state.openAt === 'add') open({ view: 'add' });
   }, [state.openAt]);
+  const drivers = useMemo(
+    () => growthDrivers(company, plan, view.result, view.weights),
+    [company, plan, view],
+  );
+  const reasons = useMemo(() => monthReasons(company, plan, view.result), [company, plan, view]);
   const close = () => {
     open(null);
     if (state.openAt) update({ openAt: null });
@@ -64,17 +70,17 @@ export default function ForecastPage({
           tracked={tracked}
           onTrack={() => onTab('track')}
           amount={view.range.estimate}
+          drivers={drivers}
           onDates={isApproved ? null : () => open({ view: 'dates' })}
         />
-        <SpendChart {...shared} budgets={shownBudgets} />
+        <SpendChart {...shared} budgets={shownBudgets} reasons={reasons} />
         <p className="muted small as-of">
           As of {todayFor(company).label}.{' '}
           {company.isNew
             ? 'There’s no usage yet, so every number is an estimate.'
             : `Includes actual usage through ${monthLabel(company.lastActual)}.`}
         </p>
-        <Rows {...shared} place={row} onOpen={open} />
-        <PlannedChanges {...shared} onPlan={setPlan} onPlace={open} />
+        <Drivers company={company} plan={plan} drivers={drivers} onOpen={open} onPlan={setPlan} />
         <div className="forecast-actions">
           <button type="button" className="button primary" onClick={() => open({ view: 'add' })}>
             Add a change
@@ -92,6 +98,10 @@ export default function ForecastPage({
       </button>
       {showing && (
         <>
+          <section className="card breakdown" aria-label="Breakdown">
+            <h3>What the forecast is made of</h3>
+            <Rows {...shared} place={row} onOpen={open} />
+          </section>
           <Calculation
             company={company}
             range={view.range}

@@ -1,7 +1,7 @@
 import { USING_MORE_NOTE, overBy, pastPeriodsParts, usingMoreParts } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
-import { count } from '../../lib/format.js';
+import { count, missPercent } from '../../lib/format.js';
 import { pastOverages, roomIn, usingMore } from '../../model/bufferCheck.js';
 
 const LENGTHS = [
@@ -26,8 +26,8 @@ const listNames = (names, joiner = 'and') =>
     : `${names.slice(0, -1).join(', ')}, ${joiner} ${names.at(-1)}`;
 
 const signed = (share) => {
-  const whole = Math.round(share * 100);
-  return `${whole < 0 ? '−' : whole > 0 ? '+' : ''}${count(Math.abs(whole))}%`;
+  const text = missPercent(share);
+  return text.startsWith('less') ? 'Less than 1%' : `${share < 0 ? '−' : '+'}${text}`;
 };
 
 /** Whether the buffer is enough: a bar for each past forecast, or each way to go over, and a line for the budget. */
