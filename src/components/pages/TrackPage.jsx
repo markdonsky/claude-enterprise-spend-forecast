@@ -16,11 +16,13 @@ import { monthName, rangeLabel } from '../../model/time.js';
 import { pastRows, trackedRows } from '../../model/breakdown.js';
 import { trackBudget } from '../../model/tracking.js';
 import BudgetProgress from '../forecast/BudgetProgress.jsx';
+import SpendChart from '../forecast/SpendChart.jsx';
 
 export default function TrackPage({
   company,
   active,
   view,
+  budget: shown,
   updateActive,
   onTab,
   onLimits,
@@ -32,10 +34,25 @@ export default function TrackPage({
     () => budget && trackBudget({ company, budget, result }),
     [company, budget, result],
   );
+  // Before there's spend to track, show what tracking will compare it with: the budget, month by month.
+  const preview = !isPast && shown && (
+    <SpendChart
+      company={company}
+      period={active.period}
+      result={view.result}
+      usual={view.usual}
+      range={view.range}
+      budgets={[shown]}
+    />
+  );
   if (!budget || status !== 'approved')
     return (
       <Nothing>
-        <p>Once your budget is approved, you’ll see actual spend against it here.</p>
+        <p>
+          Once the budget is approved, actual spend appears here as each month ends, next to its
+          budget. Until then, the chart below shows the draft budget: the forecast plus its buffer.
+        </p>
+        {preview}
         <button type="button" className="button primary" onClick={() => onTab('budget')}>
           Go to budget
         </button>
@@ -45,10 +62,12 @@ export default function TrackPage({
     return (
       <Nothing>
         <p>
-          Your budget covers {rangeLabel(budget.from, budget.to)}. When {monthName(budget.from)}{' '}
-          ends, you’ll see its actual spend here.
+          The budget covers {rangeLabel(budget.from, budget.to)}. When {monthName(budget.from)}{' '}
+          ends, its actual spend appears here. The chart below shows the budget it will be compared
+          with.
           {company.isNew && ' To see an example, switch to “Already using Claude” above.'}
         </p>
+        {preview}
       </Nothing>
     );
   return (
