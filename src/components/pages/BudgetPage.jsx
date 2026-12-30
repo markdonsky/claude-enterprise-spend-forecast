@@ -14,6 +14,8 @@ import ApprovedMessage from '../budget/ApprovedMessage.jsx';
 import BudgetPicture from '../budget/BudgetPicture.jsx';
 import BudgetStatus from '../budget/BudgetStatus.jsx';
 import BudgetTable from '../budget/BudgetTable.jsx';
+import Drivers, { atLevel, growthParts } from '../forecast/Drivers.jsx';
+import { growthDrivers } from '../../model/drivers.js';
 import BufferCheck from '../budget/BufferCheck.jsx';
 import { NumberField, Slider } from '../shared/ui.jsx';
 
@@ -25,7 +27,9 @@ export default function BudgetPage({
   updateActive,
   onLimits,
   onPlanBusy,
+  onTab,
 }) {
+  const onForecast = () => onTab('forecast');
   const isDraft = active.status === 'draft';
   const { range, weights } = view;
   const change = (what) => updateActive({ draft: changeBudget(active.draft, budget, what) });
@@ -40,6 +44,10 @@ export default function BudgetPage({
     return tracked.hasStarted || hasMoved ? tracked.rows : null;
   }, [company, active.budget, view.result, isDraft, hasMoved]);
   const variances = company.isNew || active.isPast ? null : largestVariances(company);
+  const drivers = useMemo(
+    () => (isDraft ? growthDrivers(company, active.plan, view.result, weights) : null),
+    [company, active.plan, view.result, weights, isDraft],
+  );
   return (
     <>
       {active.isNews && !active.limitsSetOn && (
@@ -115,8 +123,34 @@ export default function BudgetPage({
             </p>
           )
         )}
-        {!company.isNew && budget.changes.length > 0 && (
-          <Inputs company={company} budget={budget} usage={monthLabel(company.lastActual)} />
+        {isDraft && drivers ? (
+          <details className="assumptions">
+            <summary>Forecast assumptions</summary>
+            <p className="muted small">
+              {dollars(drivers.baseline)} for {atLevel(drivers)}, then what’s driving growth.{' '}
+              <button type="button" className="link" onClick={onForecast}>
+                Change these on the Forecast tab
+              </button>
+            </p>
+            <Drivers
+              company={company}
+              plan={active.plan}
+              drivers={drivers}
+              readOnly
+              title="Growth"
+            />
+            <div className="assumptions-total">
+              <b>Forecast</b>
+              <b>
+                <Calc of={growthParts(drivers)}>{dollars(drivers.baseline + drivers.total)}</Calc>
+              </b>
+            </div>
+          </details>
+        ) : (
+          !company.isNew &&
+          budget.changes.length > 0 && (
+            <Inputs company={company} budget={budget} usage={monthLabel(company.lastActual)} />
+          )
         )}
       </section>
       <BudgetStatus

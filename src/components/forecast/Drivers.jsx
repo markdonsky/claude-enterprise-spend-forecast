@@ -14,7 +14,7 @@ const HISTORY_NOTE =
 const YOURS_NOTE =
   'How much this change adds. Changes are measured one after another, so together they add up to the subtotal.';
 
-export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
+export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOnly, title }) {
   const [removed, setRemoved] = useState([]); // [{ id, title, before, after }]
   if (!drivers) return null;
   const { history, yours, total } = drivers;
@@ -44,7 +44,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
   return (
     <section className="drivers num" aria-labelledby="drivers-title">
       <div className="drivers-head">
-        <h3 id="drivers-title">What’s driving growth</h3>
+        <h3 id="drivers-title">{title ?? 'What’s driving growth'}</h3>
         <Calc of={growthParts(drivers)}>{signedDollars(total)}</Calc>
         <span className="driver-action" />
       </div>
@@ -58,7 +58,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
       </div>
       {history.rows.map(({ id, label, note, amount, place, adjusted }) => (
         <div key={id} className="driver">
-          <button type="button" disabled={!place} onClick={() => onOpen(place)}>
+          <button type="button" disabled={readOnly || !place} onClick={() => onOpen(place)}>
             <span>
               {label}
               <small>{note}</small>
@@ -70,7 +70,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
               </Calc>
             </span>
           </button>
-          {adjusted ? (
+          {adjusted && !readOnly ? (
             <button
               type="button"
               className="link driver-action"
@@ -109,7 +109,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
         const { id, title, type, change, when, amount } = edit;
         return (
           <div key={id} className="driver yours">
-            <button type="button" onClick={() => openChange(edit)}>
+            <button type="button" disabled={readOnly} onClick={() => openChange(edit)}>
               <span className="yours-type">{type}</span>
               <span className="yours-change">{change}</span>
               <span className="yours-when">{when}</span>
@@ -119,14 +119,18 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan }) {
                 </Calc>
               </span>
             </button>
-            <button
-              type="button"
-              className="link driver-action"
-              aria-label={`Remove: ${title}`}
-              onClick={() => remove(edit)}
-            >
-              Remove
-            </button>
+            {readOnly ? (
+              <span className="driver-action" />
+            ) : (
+              <button
+                type="button"
+                className="link driver-action"
+                aria-label={`Remove: ${title}`}
+                onClick={() => remove(edit)}
+              >
+                Remove
+              </button>
+            )}
           </div>
         );
       })}

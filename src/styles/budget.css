@@ -440,3 +440,26 @@ h2 .muted {
   color: inherit;
   font: inherit;
 }
+
+/* Forecast assumptions on the Budget tab: the same growth list as the Forecast tab, read-only. */
+.assumptions {
+  margin-top: 20px;
+}
+.assumptions summary {
+  padding: 8px 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+.assumptions .drivers {
+  margin-top: 10px;
+}
+.assumptions .driver > button:first-child:disabled {
+  color: inherit;
+  opacity: 1;
+}
+.assumptions-total {
+  display: flex;
+  justify-content: space-between;
+  margin-right: 68px;
+  padding: 10px 10px 0;
+}
