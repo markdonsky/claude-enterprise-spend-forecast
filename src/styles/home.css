@@ -960,9 +960,12 @@ main > .back {
 .about p {
   margin: 0;
 }
-/* The name, credit, and version sit on a tinted band that runs under the dialog's title row, edge to edge. */
+/* The title and the tabs sit on a tinted band that runs edge to edge. */
+dialog.about-dialog {
+  width: min(500px, calc(100vw - 28px));
+}
 .about-dialog > .row:first-child,
-.about-top {
+.about-tabs {
   margin-inline: -28px;
   padding-inline: 28px;
   background: light-dark(#f0eee6, #262624);
@@ -973,9 +976,70 @@ main > .back {
   padding-top: 16px;
   padding-bottom: 4px;
 }
-.about-top {
-  padding-bottom: 22px;
+.about-tabs {
+  display: flex;
+  gap: 22px;
   border-bottom: 1px solid var(--rule);
+}
+.about-tabs button {
+  margin-bottom: -1px;
+  padding: 8px 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+}
+.about-tabs button:hover {
+  color: var(--ink);
+}
+.about-tabs button[aria-selected='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 500;
+}
+/* Every tab has the same height, so the dialog doesn't jump when switching. */
+.about-panel {
+  height: min(480px, calc(100vh - 170px));
+  margin-inline: -28px;
+  padding: 20px 28px 4px;
+  overflow-y: auto;
+}
+.about-top {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.about-section + .about-section {
+  margin-top: 24px;
+}
+.about-section h3 {
+  margin: 0 0 8px;
+  font-family: 'Anthropic Serif', 'Source Serif 4', Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.about-section p,
+.about-section li {
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+.about-section p {
+  margin: 0 0 10px;
+}
+.about-section :is(ol, ul) {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.about-section li + li {
+  margin-top: 8px;
+}
+.about-section li::marker {
+  color: var(--muted);
+}
+.about-section b {
+  color: var(--ink);
+  font-weight: 500;
 }
 .about-top svg {
   width: 200px;
@@ -1086,4 +1150,18 @@ main > .back {
 .forecast-list .list-title {
   margin-bottom: 14px;
   font-size: 22px;
+}
+@media (max-width: 760px) {
+  .about-dialog > .row:first-child,
+  .about-tabs,
+  .about-panel {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .about-dialog > .row:first-child {
+    margin-top: -18px;
+  }
+  .about-tabs {
+    gap: 18px;
+  }
 }

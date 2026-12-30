@@ -4,6 +4,8 @@ import { canStore } from '../../lib/storage.js';
 import { MONTH_NAMES } from '../../model/time.js';
 import { Picture } from '../pages/ForecastList.jsx';
 import { Dialog, FormButtons } from './ui.jsx';
+import { inlinePieces, readmeSections } from '../../lib/readme.js';
+import README from '../../../README.md?raw';
 
 export const NAME = 'Claude Enterprise Spend Forecast';
 const CODE = 'https://github.com/markdonsky/claude-enterprise-spend-forecast';
@@ -79,53 +81,144 @@ export default function PrototypeBar({ openId, onView, onHome, onReset }) {
   );
 }
 
-/** What this is, who made it, where its code is, and which commit it was built from. */
+const SECTIONS = readmeSections(README);
+/** The About dialog's tabs. Each one after the first shows sections of README.md, under their own headings. */
+const TABS = [
+  { id: 'overview', title: 'Overview' },
+  { id: 'tour', title: 'Tour', sections: ['See it in five minutes'] },
+  { id: 'real', title: 'What’s real', sections: ['What’s real, and what isn’t'] },
+  { id: 'next', title: 'Next', sections: ['What I’d build next', 'If I had more time'] },
+];
+
+/** A link in the README to one of its own files opens that file on GitHub. */
+const linkTo = (href) => (/^(https?:|mailto:|#)/.test(href) ? href : `${CODE}/blob/main/${href}`);
+
+const Pieces = ({ pieces }) =>
+  pieces.map((piece, i) =>
+    piece.bold ? (
+      <b key={i}>
+        <Pieces pieces={piece.bold} />
+      </b>
+    ) : piece.link ? (
+      <a key={i} href={linkTo(piece.href)} target="_blank" rel="noreferrer">
+        {piece.link}
+      </a>
+    ) : piece.code ? (
+      <code key={i}>{piece.code}</code>
+    ) : (
+      piece.text
+    ),
+  );
+const Inline = ({ text }) => <Pieces pieces={inlinePieces(text)} />;
+
+function Section({ title }) {
+  const blocks = SECTIONS[title] ?? [];
+  return (
+    <section className="about-section" aria-label={title}>
+      <h3>{title}</h3>
+      {blocks.map(({ type, items }, i) => {
+        if (type === 'p')
+          return (
+            <p key={i}>
+              <Inline text={items[0]} />
+            </p>
+          );
+        const List = type;
+        return (
+          <List key={i}>
+            {items.map((item, j) => (
+              <li key={j}>
+                <Inline text={item} />
+              </li>
+            ))}
+          </List>
+        );
+      })}
+    </section>
+  );
+}
+
+/** What this is, who made it, where its code is, and which commit it was built from. The other tabs come from README.md. */
 function About({ onClose }) {
+  const [tab, setTab] = useState('overview');
+  const shown = TABS.find(({ id }) => id === tab);
   return (
     <Dialog title="About" small className="about-dialog" onClose={onClose}>
-      <div className="about">
-        <div className="about-top">
-          <Picture />
-          <p className="about-name">
-            Claude Enterprise
-            <br />
-            Spend Forecast
-          </p>
-          <p>
-            Mark Donsky · <a href="mailto:mark@donsky.org">mark@donsky.org</a>
-          </p>
-          {VERSION && (
-            <p className="about-version">
-              <a
-                className="version-tag"
-                href={`${CODE}/commit/${VERSION.commit}`}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Version ${VERSION.commit}, ${dateLabel(VERSION.date, true)}, on GitHub`}
-              >
-                Version {VERSION.commit} · {dateLabel(VERSION.date)}
-              </a>
-              {VERSION.isChanged && <span className="block">Plus uncommitted changes</span>}
-            </p>
-          )}
-        </div>
-        <p className="about-text">
-          Plan what Claude will cost an organization, get a budget approved, and track actual spend
-          against it.
-        </p>
-        <div className="about-links">
-          <a className="button" href={CODE} target="_blank" rel="noreferrer">
-            Code on GitHub
-          </a>
-          <a className="button" href={`${CODE}#readme`} target="_blank" rel="noreferrer">
-            README
-          </a>
-        </div>
-        <p className="about-note">
-          A working prototype built with Claude. It isn’t an Anthropic product. The example
-          companies, their usage, and their spend are made up.
-        </p>
+      <div className="about-tabs" role="tablist" aria-label="About">
+        {TABS.map(({ id, title }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`about-tab-${id}`}
+            aria-selected={id === tab}
+            aria-controls="about-panel"
+            onClick={() => setTab(id)}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <div
+        className="about-panel"
+        id="about-panel"
+        role="tabpanel"
+        aria-labelledby={`about-tab-${tab}`}
+      >
+        {shown.sections ? (
+          shown.sections.map((title) => <Section key={title} title={title} />)
+        ) : (
+          <Overview />
+        )}
       </div>
     </Dialog>
+  );
+}
+
+function Overview() {
+  return (
+    <div className="about">
+      <div className="about-top">
+        <Picture />
+        <p className="about-name">
+          Claude Enterprise
+          <br />
+          Spend Forecast
+        </p>
+        <p>
+          Mark Donsky · <a href="mailto:mark@donsky.org">mark@donsky.org</a>
+        </p>
+        {VERSION && (
+          <p className="about-version">
+            <a
+              className="version-tag"
+              href={`${CODE}/commit/${VERSION.commit}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Version ${VERSION.commit}, ${dateLabel(VERSION.date, true)}, on GitHub`}
+            >
+              Version {VERSION.commit} · {dateLabel(VERSION.date)}
+            </a>
+            {VERSION.isChanged && <span className="block">Plus uncommitted changes</span>}
+          </p>
+        )}
+      </div>
+      <p className="about-text">
+        Plan what Claude will cost an organization, get a budget approved, and track actual spend
+        against it.
+      </p>
+      <div className="about-links">
+        <a className="button" href={CODE} target="_blank" rel="noreferrer">
+          Code on GitHub
+        </a>
+        <a className="button" href={`${CODE}#readme`} target="_blank" rel="noreferrer">
+          README
+        </a>
+      </div>
+      <p className="about-note">
+        A working prototype built with Claude. It isn’t an Anthropic product. The example companies,
+        their usage, and their spend are made up.
+      </p>
+    </div>
   );
 }
