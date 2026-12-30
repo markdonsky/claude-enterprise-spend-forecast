@@ -1,3 +1,4 @@
+import CopyChart from '../shared/CopyChart.jsx';
 import { USING_MORE_NOTE, overBy, pastPeriodsParts, usingMoreParts } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
@@ -51,26 +52,28 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
   const room = roomIn(range, amount);
   const covered = bars.filter(({ over }) => over <= room + 1e-6).length;
   return (
-    <section className="buffer-check num" aria-labelledby="buffer-check">
-      <h3 id="buffer-check">
-        {isPast
-          ? 'How accurate has this forecast been?'
-          : 'What if some people or agents use Claude more than you planned?'}
-      </h3>
-      <p className="muted">
-        {isPast
-          ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one. Bars past the dashed line ran over a budget this size.`
-          : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
-      </p>
-      <Bars {...{ bars, room, isPast }} />
-      <p aria-live="polite">
-        {isPast ? (
-          <PastResult bars={bars} room={room} covered={covered} />
-        ) : (
-          <UsingMoreResult bars={bars} room={room} />
-        )}
-      </p>
-    </section>
+    <CopyChart name="forecast accuracy" className="on-section">
+      <section className="buffer-check num" aria-labelledby="buffer-check">
+        <h3 id="buffer-check">
+          {isPast
+            ? 'How accurate has this forecast been?'
+            : 'What if some people or agents use Claude more than you planned?'}
+        </h3>
+        <p className="muted">
+          {isPast
+            ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one. Bars past the dashed line ran over a budget this size.`
+            : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
+        </p>
+        <Bars {...{ bars, room, isPast }} />
+        <p aria-live="polite">
+          {isPast ? (
+            <PastResult bars={bars} room={room} covered={covered} />
+          ) : (
+            <UsingMoreResult bars={bars} room={room} />
+          )}
+        </p>
+      </section>
+    </CopyChart>
   );
 }
 

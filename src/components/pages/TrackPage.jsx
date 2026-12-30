@@ -17,6 +17,7 @@ import { pastRows, trackedRows } from '../../model/breakdown.js';
 import { trackBudget } from '../../model/tracking.js';
 import BudgetProgress from '../forecast/BudgetProgress.jsx';
 import SpendChart from '../forecast/SpendChart.jsx';
+import CopyChart from '../shared/CopyChart.jsx';
 
 export default function TrackPage({
   company,
@@ -120,57 +121,59 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
       ? 'On budget'
       : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} budget`;
   return (
-    <section className="card num" aria-label="Track">
-      <h2>
-        {isPartway ? 'Where spend is heading' : 'Final result'}{' '}
-        <span className="muted">{rangeLabel(budget.from, budget.to)}</span>
-      </h2>
-      <p className={gap > 0.5 ? 'big over' : 'big'}>
-        <Calc of={less(isPartway ? 'Expected spend' : 'Spend', total, 'Budget', budget.amount)}>
-          {difference}
-        </Calc>
-      </p>
-      <div className="track-bar" aria-hidden="true">
-        <i style={{ width: share(spent) }} />
-        {isPartway && <i className="rest" style={{ width: share(total - spent) }} />}
-        <span style={{ left: share(budget.amount) }} />
-      </div>
-      <dl className="track-key">
-        <div>
-          <dt>
-            <i aria-hidden="true" />
-            {isPartway ? 'Actual spend so far' : 'Actual spend'}
-          </dt>
-          <dd>
-            <Calc of={() => monthRows(rows.filter(({ isActual }) => isActual))}>
-              {dollars(spent)}
-            </Calc>
-          </dd>
+    <CopyChart name="spend against budget" className="on-card">
+      <section className="card num" aria-label="Track">
+        <h2>
+          {isPartway ? 'Where spend is heading' : 'Final result'}{' '}
+          <span className="muted">{rangeLabel(budget.from, budget.to)}</span>
+        </h2>
+        <p className={gap > 0.5 ? 'big over' : 'big'}>
+          <Calc of={less(isPartway ? 'Expected spend' : 'Spend', total, 'Budget', budget.amount)}>
+            {difference}
+          </Calc>
+        </p>
+        <div className="track-bar" aria-hidden="true">
+          <i style={{ width: share(spent) }} />
+          {isPartway && <i className="rest" style={{ width: share(total - spent) }} />}
+          <span style={{ left: share(budget.amount) }} />
         </div>
-        {isPartway && (
+        <dl className="track-key">
           <div>
             <dt>
-              <i className="rest" aria-hidden="true" />
-              Forecast for the rest
+              <i aria-hidden="true" />
+              {isPartway ? 'Actual spend so far' : 'Actual spend'}
             </dt>
             <dd>
-              <Calc of={() => monthRows(rows.filter(({ isActual }) => !isActual))}>
-                {dollars(total - spent)}
+              <Calc of={() => monthRows(rows.filter(({ isActual }) => isActual))}>
+                {dollars(spent)}
               </Calc>
             </dd>
           </div>
-        )}
-        <div>
-          <dt>
-            <i className="mark" aria-hidden="true" />
-            Approved budget
-          </dt>
-          <dd>
-            <Calc of={budgetSum(budget)}>{dollars(budget.amount)}</Calc>
-          </dd>
-        </div>
-      </dl>
-    </section>
+          {isPartway && (
+            <div>
+              <dt>
+                <i className="rest" aria-hidden="true" />
+                Forecast for the rest
+              </dt>
+              <dd>
+                <Calc of={() => monthRows(rows.filter(({ isActual }) => !isActual))}>
+                  {dollars(total - spent)}
+                </Calc>
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>
+              <i className="mark" aria-hidden="true" />
+              Approved budget
+            </dt>
+            <dd>
+              <Calc of={budgetSum(budget)}>{dollars(budget.amount)}</Calc>
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </CopyChart>
   );
 }
 

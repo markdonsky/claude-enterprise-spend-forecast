@@ -1,5 +1,6 @@
 // What a budget is made of: a total, then a column for each month. Once there's spend to compare, or the forecast has
 // changed, it also shows which months are over or under, and whether they cancel out.
+import CopyChart from '../shared/CopyChart.jsx';
 import {
   budgetParts,
   budgetSum,
@@ -83,7 +84,7 @@ export default function BudgetPicture({ budget, most, rows, isOriginal }) {
     ) * Math.max(1, (most ?? 0) / (amount || 1));
   const height = (value) => `${(Math.max(0, value) / top) * 100}%`;
   return (
-    <div className="budget-picture num">
+    <CopyChart name="budget by month" className="budget-picture num">
       <p className="budget-sum">
         <span>
           {isOriginal ? 'Original forecast' : 'Forecast'}{' '}
@@ -188,7 +189,7 @@ export default function BudgetPicture({ budget, most, rows, isOriginal }) {
           <Comparison {...{ columns, compared }} />
         </>
       )}
-    </div>
+    </CopyChart>
   );
 }
 

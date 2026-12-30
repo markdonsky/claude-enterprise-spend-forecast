@@ -973,3 +973,45 @@ dialog .field input[type='text'] {
     height: 44px;
   }
 }
+
+/* Every chart has a Copy button at its top right, to paste a picture of it elsewhere. */
+.copy-chart {
+  position: relative;
+}
+.copy-chart-button {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.copy-chart-button:hover,
+.copy-chart-button:focus-visible {
+  border-color: var(--muted);
+  color: var(--ink);
+}
+/* Room for the button beside the chart's own legend. */
+.copy-chart.chart > .row {
+  padding-right: 84px;
+}
+.copy-chart.budget-picture > .budget-sum,
+.copy-chart.budget-picture > dl {
+  padding-right: 84px;
+}
+.copy-chart.on-card > .copy-chart-button {
+  top: 16px;
+  right: 16px;
+}
+.copy-chart.on-section > section > h3 {
+  padding-right: 84px;
+}

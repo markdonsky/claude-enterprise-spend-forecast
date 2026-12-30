@@ -10,6 +10,7 @@ import {
 import { clamp } from '../../lib/math.js';
 import { isUpward } from '../../model/range.js';
 import { LegendItem } from '../shared/ui.jsx';
+import CopyChart from '../shared/CopyChart.jsx';
 import { monthLabel, monthName } from '../../model/time.js';
 
 export default function SpendChart({ company, period, result, usual, range, budgets, reasons }) {
@@ -37,7 +38,7 @@ export default function SpendChart({ company, period, result, usual, range, budg
   const shown = hovered != null && points[hovered];
 
   return (
-    <div className="chart">
+    <CopyChart name="monthly spend" className="chart">
       <div className="row">
         <b>Monthly spend</b>
         <div className="legend">
@@ -136,7 +137,7 @@ export default function SpendChart({ company, period, result, usual, range, budg
           The high estimate is based on how much spend went over past forecasts.
         </p>
       )}
-    </div>
+    </CopyChart>
   );
 }
 
