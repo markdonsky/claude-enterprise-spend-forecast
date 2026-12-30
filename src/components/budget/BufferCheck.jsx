@@ -54,12 +54,12 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
     <section className="buffer-check num" aria-labelledby="buffer-check">
       <h3 id="buffer-check">
         {isPast
-          ? 'Past forecasts compared with actual spend'
+          ? 'How accurate has this forecast been?'
           : 'What if some people or agents use Claude more than you planned?'}
       </h3>
       <p className="muted">
         {isPast
-          ? `Each bar is a past ${lengthWord(range.tests[0].months.length)}-month period. Its forecast was worked out from the months before it, then checked against what was really spent.`
+          ? `The same forecast was run on past months, then compared with what was actually spent. Each bar is one test of ${lengthWord(range.tests[0].months.length)} ${range.tests[0].months.length === 1 ? 'month' : 'months'}.`
           : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
       </p>
       <Bars {...{ bars, room, isPast }} />
@@ -74,30 +74,30 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
   );
 }
 
-/** "This budget would have been enough for 5 of these 6 periods. It would have been too small for Jun to Aug 2026." */
+/** "This budget would have been enough in 5 of these 6 tests. It would have been too small for Jun to Aug 2026." */
 function PastResult({ bars, room, covered }) {
   const missed = bars.filter(({ over }) => over > room + 1e-6).map(({ name }) => name);
   const all = bars.length;
-  const periods = all === 1 ? 'this period' : `${count(covered)} of these ${count(all)} periods`;
-  const amount = (
-    <Calc of={pastPeriodsParts(bars, room)}>
-      {covered === all && all > 1 ? `all ${count(all)} of these periods` : periods}
-    </Calc>
-  );
-  if (!covered)
+  const tests = (text) => <Calc of={pastPeriodsParts(bars, room)}>{text}</Calc>;
+  if (all === 1)
     return (
       <>
-        This budget would have been too small for{' '}
-        <Calc of={pastPeriodsParts(bars, room)}>
-          {all === 1 ? 'this period' : `all ${count(all)} of these periods`}
-        </Calc>
-        .
+        This budget would have been {covered ? 'enough' : 'too small'} in {tests('this test')}.
       </>
+    );
+  if (!covered)
+    return (
+      <>This budget would have been too small in {tests(`all ${count(all)} of these tests`)}.</>
     );
   return (
     <>
-      This budget would have been enough for {amount}.
-      {missed.length > 0 && ` It would have been too small for ${listNames(missed)}.`}
+      This budget would have been enough in{' '}
+      {tests(
+        covered === all
+          ? `all ${count(all)} of these tests`
+          : `${count(covered)} of these ${count(all)} tests`,
+      )}
+      .{missed.length > 0 && ` It would have been too small for ${listNames(missed)}.`}
     </>
   );
 }

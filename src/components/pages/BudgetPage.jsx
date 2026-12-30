@@ -297,7 +297,10 @@ function Buffer({ budget, range, onChoose, onAmount }) {
         {after}{' '}
         {isRecommended &&
           range.isUntested &&
-          'We recommend the high estimate until you have usage of your own.'}
+          'The high estimate is recommended until there’s usage of your own.'}
+        {range.tests.length > 0 && most > 0 && (
+          <span className="block">Recommended: enough in about 4 of 5 tests.</span>
+        )}
       </p>
       {isTyping ? (
         <label className="stacked level-exact">

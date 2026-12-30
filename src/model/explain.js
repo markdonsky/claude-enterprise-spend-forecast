@@ -196,7 +196,7 @@ export function pastPeriodsParts(bars, room) {
   const isEnough = ({ over }) => over <= room + 1e-6;
   return {
     lines: bars.map((bar) => line(bar.name, isEnough(bar) ? 'Enough' : 'Too small')),
-    label: 'Periods this budget covers',
+    label: 'Tests this budget covers',
     result: `${count(bars.filter(isEnough).length)} of ${count(bars.length)}`,
     note: 'The forecast was run on past months, as if they hadn’t happened yet, and compared with what was really spent.',
   };
