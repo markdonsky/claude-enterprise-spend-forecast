@@ -628,7 +628,7 @@ details.source-note summary {
 .change-fields {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 16px;
 }
 .change-fields + .change-fields {
@@ -636,9 +636,12 @@ details.source-note summary {
   padding-top: 20px;
   border-top: 1px solid var(--rule);
 }
+/* Every field, toggle, and bar in a change form spans the same width, so both edges line up. */
 .change-fields .stacked {
   width: 100%;
-  max-width: 420px;
+}
+.change-fields .choices.either {
+  display: grid;
 }
 .change-fields .choose {
   margin: 0;
@@ -741,14 +744,10 @@ details.source-note summary {
   }
 }
 .people-change {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  align-items: flex-end;
-}
-.people-change .stacked {
-  flex: 1 1 120px;
-  width: auto;
+  align-items: end;
 }
 .change-fields .choose > p:first-child {
   margin-bottom: 4px;

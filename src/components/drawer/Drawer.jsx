@@ -4,8 +4,11 @@ import Calc from '../shared/Calc.jsx';
 import { useEffect, useRef } from 'react';
 import { IconButton } from '../shared/ui.jsx';
 
-/** `path` is [{ title, onOpen }], from the first level to this one. */
-export default function Drawer({ path, footer, onClose, children }) {
+/**
+ * `path` is [{ title, onOpen }], from the first level to this one. `onBack`, if given, is what the ✕ button does on a
+ * level below the first: it returns to the level before. Escape still closes the drawer.
+ */
+export default function Drawer({ path, footer, onClose, onBack, children }) {
   const panel = useRef(null);
   const { title } = path.at(-1);
   const close = useRef(onClose);
@@ -41,7 +44,14 @@ export default function Drawer({ path, footer, onClose, children }) {
         )}
         <div className="row nowrap">
           <h2 tabIndex={-1}>{title}</h2>
-          <IconButton label="Close" onClick={onClose} />
+          {onBack ? (
+            <IconButton
+              label={`Back to ${path.at(-2)?.title ?? 'the last step'}`}
+              onClick={onBack}
+            />
+          ) : (
+            <IconButton label="Close" onClick={onClose} />
+          )}
         </div>
       </header>
       <div className="drawer-body num">{children}</div>

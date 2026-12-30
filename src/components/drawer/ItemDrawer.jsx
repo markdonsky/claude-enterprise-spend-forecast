@@ -154,7 +154,12 @@ export default function ItemDrawer({ place, onPlace, onClose, ...props }) {
   const ofGroup = ({ groups }) => amountOf(groups[name]?.total ?? []);
   const ofAgent = ({ agents }) => amountOf(agents[name]?.total ?? []);
   return (
-    <Drawer path={path} footer={footer} onClose={onClose}>
+    <Drawer
+      path={path}
+      footer={footer}
+      onClose={onClose}
+      onBack={place.back ? () => onPlace(place.back) : null}
+    >
       {view === 'people' && (
         <>
           {summary(

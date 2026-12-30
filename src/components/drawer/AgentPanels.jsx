@@ -34,6 +34,11 @@ export function Agents(props) {
         </Setting>
       )}
       <Setting title="Agents">
+        <DrawerRow
+          title="New agent"
+          note="Plan an agent that hasn’t started yet"
+          onOpen={go('expected')}
+        />
         {names.map((name) => {
           const amount = totalFor(result.agents[name].total, weights);
           const { items } = agentInfo(company, plan, name);
@@ -62,9 +67,6 @@ export function Agents(props) {
             />
           );
         })}
-        <button type="button" className="link" onClick={go('expected')}>
-          Plan an agent
-        </button>
       </Setting>
     </>
   );

@@ -67,17 +67,14 @@ export function Add(props) {
               }
             />
             <DrawerRow
-              title="New agent"
-              note="Plan an agent that hasn’t started yet"
-              onOpen={go('expected')}
+              title="Agents"
+              note={
+                agents.length > 0
+                  ? 'Plan a new agent, or change an existing one'
+                  : 'Plan an agent that hasn’t started yet'
+              }
+              onOpen={go(agents.length > 0 ? 'agents' : 'expected')}
             />
-            {agents.length > 0 && (
-              <DrawerRow
-                title="Active agent"
-                note="Change an agent’s usage, cost, or model"
-                onOpen={go('agents')}
-              />
-            )}
             <DrawerRow
               title="Models"
               note="Change which models people use"
