@@ -4,7 +4,7 @@ import { companyFor } from '../src/data/companies.js';
 import { NEW_CUSTOMER } from '../src/data/newCustomer.js';
 import { sum } from '../src/lib/math.js';
 import { budgetParts, splitBudget, startingBudget } from '../src/model/budgets.js';
-import { pastOverages, roomIn, stepsUp } from '../src/model/bufferCheck.js';
+import { pastOverages, roomIn, usingMore } from '../src/model/bufferCheck.js';
 import { forecast } from '../src/model/forecast.js';
 import { STARTING_PLAN } from '../src/model/forecasts.js';
 import { budgetChoices, forecastRange } from '../src/model/range.js';
@@ -40,16 +40,19 @@ describe('with no past usage', () => {
     expect(start).toBeLessThan(range.high * 1.01);
     expect(choices.at(-1).amount).toBeGreaterThan(start);
   });
-  it('shows what one step up adds', () => {
-    const [first] = stepsUp(NEW_CUSTOMER, plan, weights, range.estimate);
-    const next = setUp(NEW_CUSTOMER, setUse(plan, 'Everyone else', 130), period).range.estimate;
-    expect(first.name).toBe('Everyone else');
-    expect(first.over).toBeCloseTo(next / range.estimate - 1, 9);
+  it('shows what 25% more usage adds', () => {
+    const bars = usingMore(NEW_CUSTOMER, plan, weights, range.estimate);
+    const others = bars.find(({ name }) => name === 'Everyone else');
+    const perUser = plan.newGroups['Everyone else'].perUser;
+    const next = setUp(NEW_CUSTOMER, setUse(plan, 'Everyone else', perUser * 1.25), period).range
+      .estimate;
+    expect(others.over).toBeCloseTo(next / range.estimate - 1, 9);
   });
-  it('leaves out anything already at the top', () => {
-    const heavy = setUse(plan, 'Developers', 500);
-    const names = stepsUp(NEW_CUSTOMER, heavy, weights, range.estimate).map(({ name }) => name);
-    expect(names).toEqual(['Everyone else']);
+  it('is covered one at a time by the recommended budget, which allows for the same amounts', () => {
+    const bars = usingMore(NEW_CUSTOMER, plan, weights, range.estimate);
+    const room = roomIn(range, startingBudget(range));
+    expect(bars.length).toBeGreaterThan(1);
+    for (const { over } of bars) expect(over).toBeLessThanOrEqual(room + 1e-6);
   });
   it('shares the buffer between everyone', () => {
     const parts = budgetParts({ company: NEW_CUSTOMER, plan, result, weights });

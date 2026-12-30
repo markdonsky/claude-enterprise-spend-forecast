@@ -1,9 +1,9 @@
 // Whether a buffer is enough. With past usage, it's how far spend went over past forecasts. Without any, it's
-// what one step up in usage would add.
-import { levelsFor } from '../data/levels.js';
+// what using more than planned would add.
 import { setNewAgent } from './agentPlan.js';
 import { forecast } from './forecast.js';
-import { agentLevels, plannedAgents, setUse } from './rollout.js';
+import { plannedAgents, setUse } from './rollout.js';
+import { AGENT_MISS, USAGE_MISS } from './range.js';
 import { monthName, totalFor, yearOf } from './time.js';
 
 const MOST_BARS = 6;
@@ -23,23 +23,21 @@ export const pastOverages = ({ tests }) =>
     after: actual,
   }));
 
-/** The next level up on a slider, or null if it's already at the top. */
-const nextLevel = (levels, value) => levels.find(([amount]) => amount > value + 1e-6)?.[0] ?? null;
-
-/** [{ name, over }] if one group or agent goes one step up on its slider, and nothing else changes. */
-export function stepsUp(company, plan, weights, estimate) {
+/**
+ * [{ name, over }] if one group uses 25% more than planned, or one agent 45% more, and nothing else changes. These
+ * are the same amounts the recommended budget allows for, so it covers each of them on its own.
+ */
+export function usingMore(company, plan, weights, estimate) {
   const people = Object.entries(plan.newGroups)
     .filter(([, { perUser }]) => perUser)
-    .map(([name, { perUser }]) => {
-      const next = nextLevel(levelsFor(name, plan.newGroups[name]), perUser);
-      return next && { name, plan: setUse(plan, name, next) };
-    });
-  const agents = plannedAgents(plan).map((name) => {
-    const next = nextLevel(agentLevels(company, plan, name).levels, plan.agents[name].tasks);
-    return next && { name, plan: setNewAgent(plan, name, { tasks: next }) };
-  });
+    .map(([name, { perUser }]) => ({ name, plan: setUse(plan, name, perUser * (1 + USAGE_MISS)) }));
+  const agents = plannedAgents(plan)
+    .filter((name) => plan.agents[name].tasks)
+    .map((name) => ({
+      name,
+      plan: setNewAgent(plan, name, { tasks: plan.agents[name].tasks * (1 + AGENT_MISS) }),
+    }));
   return [...people, ...agents]
-    .filter(Boolean)
     .map(({ name, plan }) => {
       const after = totalFor(forecast(company, plan).total, weights);
       return { name, over: after / estimate - 1, before: estimate, after };

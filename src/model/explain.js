@@ -202,6 +202,21 @@ export function pastPeriodsParts(bars, room) {
   };
 }
 
+/** Why the check uses 25% more for a group and 45% more for an agent. */
+export const USING_MORE_NOTE =
+  'People: Anthropic publishes a typical range of $150 to $250 a month for each developer, about 25% either side of the middle. Agents: no typical costs are published, so an agent’s cost is borrowed from a similar one. In a check of 5,700 published coding tasks, a borrowed cost was typically 45% off.';
+
+/** Whether a budget is big enough if one group or agent uses more than planned. `room` is the buffer, as a share. */
+export function usingMoreParts(bars, room) {
+  const isEnough = ({ over }) => over <= room + 1e-6;
+  return {
+    lines: bars.map((bar) => line(bar.name, isEnough(bar) ? 'Enough' : 'Not enough')),
+    label: 'Big enough for',
+    result: `${count(bars.filter(isEnough).length)} of ${count(bars.length)}`,
+    note: USING_MORE_NOTE,
+  };
+}
+
 /** What the high estimate adds for agents on a different model, which have no actual cost there yet. */
 export const newModelParts = ({ added }) => ({
   lines: [

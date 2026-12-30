@@ -1,8 +1,8 @@
-import { overBy, pastPeriodsParts } from '../../model/explain.js';
+import { USING_MORE_NOTE, overBy, pastPeriodsParts, usingMoreParts } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
 import { count } from '../../lib/format.js';
-import { pastOverages, roomIn, stepsUp } from '../../model/bufferCheck.js';
+import { pastOverages, roomIn, usingMore } from '../../model/bufferCheck.js';
 
 const LENGTHS = [
   'one',
@@ -19,9 +19,11 @@ const LENGTHS = [
   'twelve',
 ];
 const lengthWord = (months) => LENGTHS[months - 1] ?? count(months);
-/** "Jun to Aug 2026", "Jun to Aug 2026 and Jul to Sep 2026", or three or more with commas. */
-const listNames = (names) =>
-  names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+/** "Sales", "Sales and Marketing", or three or more with commas: "Sales, Marketing, and Support". */
+const listNames = (names, joiner = 'and') =>
+  names.length < 3
+    ? names.join(` ${joiner} `)
+    : `${names.slice(0, -1).join(', ')}, ${joiner} ${names.at(-1)}`;
 
 const signed = (share) => {
   const whole = Math.round(share * 100);
@@ -36,7 +38,7 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
       isPast
         ? pastOverages(range)
         : company.isNew
-          ? stepsUp(company, plan, weights, range.estimate)
+          ? usingMore(company, plan, weights, range.estimate)
           : [],
     [company, plan, range, weights, isPast],
   );
@@ -53,23 +55,19 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
       <h3 id="buffer-check">
         {isPast
           ? 'Past forecasts compared with actual spend'
-          : 'What if usage is higher than your forecast?'}
+          : 'What if some people or agents use Claude more than you planned?'}
       </h3>
       <p className="muted">
         {isPast
           ? `Each bar is a past ${lengthWord(range.tests[0].months.length)}-month period. Its forecast was worked out from the months before it, then checked against what was really spent.`
-          : 'You don’t have actual usage to check against yet. Each bar is your spend if one group or agent used one level more than you planned. The part past the forecast line goes over.'}
+          : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
       </p>
       <Bars {...{ bars, room, isPast }} />
       <p aria-live="polite">
         {isPast ? (
           <PastResult bars={bars} room={room} covered={covered} />
-        ) : covered === bars.length ? (
-          `This budget covers ${bars.length > 1 ? 'any one of these, but maybe not several at once' : 'this'}.`
-        ) : covered ? (
-          `This budget covers ${count(covered)} of these ${count(bars.length)}, if they happen one at a time.`
         ) : (
-          `This budget doesn’t cover ${bars.length > 1 ? 'any of these' : 'this'}.`
+          <UsingMoreResult bars={bars} room={room} />
         )}
       </p>
     </section>
@@ -105,6 +103,27 @@ function PastResult({ bars, room, covered }) {
 }
 
 /**
+ * "Your budget is big enough if Sales or Marketing uses more than planned. It isn’t big enough if Developers does. If
+ * more than one uses more at the same time, your budget may not be enough."
+ */
+function UsingMoreResult({ bars, room }) {
+  const isEnough = ({ over }) => over <= room + 1e-6;
+  const enough = bars.filter(isEnough).map(({ name }) => name);
+  const notEnough = bars.filter((bar) => !isEnough(bar)).map(({ name }) => name);
+  const names = (list) => <Calc of={usingMoreParts(bars, room)}>{listNames(list, 'or')}</Calc>;
+  if (!enough.length)
+    return <>Your budget isn’t big enough if {names(notEnough)} uses more than planned.</>;
+  return (
+    <>
+      Your budget is big enough if {names(enough)} uses more than planned.
+      {notEnough.length > 0 && ` It isn’t big enough if ${listNames(notEnough, 'or')} does.`}
+      {bars.length > 1 &&
+        ' If more than one uses more at the same time, your budget may not be enough.'}
+    </>
+  );
+}
+
+/**
  * Names on the left and bars on the right, so a long name always has room. Bars start at zero, and each forecast is
  * the same length, so one line can show the budget for all of them.
  */
@@ -133,11 +152,12 @@ function Bars({ bars, room, isPast }) {
             <b>
               <Calc
                 of={overBy(
-                  isPast ? 'Actual spend' : 'One level higher',
+                  isPast ? 'Actual spend' : 'Using more than planned',
                   after,
                   'Forecast',
                   before,
                   signed(over),
+                  isPast ? undefined : USING_MORE_NOTE,
                 )}
               >
                 {signed(over)}
