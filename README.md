@@ -36,10 +36,18 @@ npm start
 
 ## What I’d build next
 
-1. **Prove it on real spend.** Forecast a quarter that has already ended, and aim to land within 15%. Nothing else matters if this fails.
-2. **Give finance its own view.** Show group totals only, and combine very small groups, so nobody’s individual usage is exposed.
-3. **Set limits for real.** Send approved budgets to Claude’s spend limits, with an admin approving every change.
-4. **Catch agent cost changes early.** Flag an agent when its cost or workload jumps, before it uses up the budget.
-5. **Connect spend to value.** Once costs are predictable, show what each budget produced.
+Once finance trusts the forecast, the next steps are:
+
+1. **Measure ROI.** Show what Claude produces for each group of people, and for each agent, next to what it costs.
+2. **Optimize cost.** Compare outcomes across models, to find where a cheaper model gives the same results. The goal is better ROI, not just lower spend: savings can pay for more use where Claude does the most good.
+
+## If I had more time
+
+1. **Validate the workflow.** Test the full path with rollout leaders and finance leads: forecast, budget, finance approval, then spend limits.
+2. **Connect to Claude’s spend limits.** Send approved budgets to the spend limits Claude already has, with an admin approving every change.
+3. **Use real agent costs.** Replace the made-up agent costs with ones based on real usage.
+4. **Prove it on real spend.** Forecast a quarter that has already ended, and aim to land within 15%.
+5. **Start from real usage.** Load a company’s own usage history, in place of the sample data.
+6. **Catch agent cost changes early.** Flag an agent when its cost or workload jumps, before it uses up the budget.
 
 I built this with Claude, first in the Claude app and then in Claude Code. It’s a prototype, not an Anthropic product.
