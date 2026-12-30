@@ -2,16 +2,18 @@
 import { useState } from 'react';
 import { canStore } from '../../lib/storage.js';
 import { MONTH_NAMES } from '../../model/time.js';
+import { Picture } from '../pages/ForecastList.jsx';
 import { Dialog, FormButtons } from './ui.jsx';
 
 export const NAME = 'Claude Enterprise Spend Forecast';
 const CODE = 'https://github.com/markdonsky/claude-enterprise-spend-forecast';
 /** The commit this page was built from, filled in by vite.config.js. Null outside a git checkout. */
 const VERSION = typeof __VERSION__ === 'undefined' ? null : __VERSION__;
-/** "December 30, 2026" from "2026-12-30". */
-const dateLabel = (iso) => {
+/** "Dec 30, 2026" from "2026-12-30", or "December 30, 2026" in full. */
+const dateLabel = (iso, isFull) => {
   const [year, month, day] = iso.split('-').map(Number);
-  return `${MONTH_NAMES[month - 1]} ${day}, ${year}`;
+  const name = MONTH_NAMES[month - 1];
+  return `${isFull ? name : name.slice(0, 3)} ${day}, ${year}`;
 };
 
 const VIEWS = [
@@ -24,9 +26,7 @@ export default function PrototypeBar({ openId, onView, onReset }) {
   const [isAbout, setAbout] = useState(false);
   return (
     <div className="prototype-bar" role="region" aria-label="Prototype controls">
-      <button type="button" className="about-button" onClick={() => setAbout(true)}>
-        {NAME}
-      </button>
+      <b>{NAME}</b>
       <div className="companies" role="group" aria-label="Example company">
         {VIEWS.map(({ id, title, about }) => (
           <button key={id} type="button" aria-pressed={id === openId} onClick={() => onView(id)}>
@@ -35,12 +35,21 @@ export default function PrototypeBar({ openId, onView, onReset }) {
           </button>
         ))}
       </div>
-      <button type="button" className="start-over" onClick={() => setResetting(true)}>
-        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M4 4v4h4M4.6 8A6.5 6.5 0 1 1 3.5 11.5" />
-        </svg>
-        Start over
-      </button>
+      <div className="bar-actions">
+        <button type="button" className="bar-button" onClick={() => setAbout(true)}>
+          <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.5" />
+            <path d="M10 9v5M10 6.5v.01" />
+          </svg>
+          <span className="bar-label">About</span>
+        </button>
+        <button type="button" className="bar-button" onClick={() => setResetting(true)}>
+          <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M4 4v4h4M4.6 8A6.5 6.5 0 1 1 3.5 11.5" />
+          </svg>
+          <span className="bar-label">Start over</span>
+        </button>
+      </div>
       {isAbout && <About onClose={() => setAbout(false)} />}
       {isResetting && (
         <Dialog title="Start over?" small onClose={() => setResetting(false)}>
@@ -65,37 +74,53 @@ export default function PrototypeBar({ openId, onView, onReset }) {
   );
 }
 
-/** What this is, where its code is, and which commit it was built from. */
+/** What this is, who made it, where its code is, and which commit it was built from. */
 function About({ onClose }) {
   return (
-    <Dialog title={NAME} small onClose={onClose}>
-      <p>
-        Plan what Claude will cost an organization, get a budget approved, and track actual spend
-        against it.
-      </p>
-      <p>
-        A working prototype built with Claude. It isn’t an Anthropic product. The example companies,
-        their usage, and their spend are made up.
-      </p>
-      <p>
-        <a href={CODE} target="_blank" rel="noreferrer">
-          Code on GitHub
-        </a>{' '}
-        ·{' '}
-        <a href={`${CODE}#readme`} target="_blank" rel="noreferrer">
-          README
-        </a>
-      </p>
-      {VERSION && (
-        <p className="muted">
-          Version{' '}
-          <a href={`${CODE}/commit/${VERSION.commit}`} target="_blank" rel="noreferrer">
-            {VERSION.commit}
-          </a>{' '}
-          · {dateLabel(VERSION.date)}
-          {VERSION.isChanged && ', plus uncommitted changes'}
+    <Dialog title="About" small className="about-dialog" onClose={onClose}>
+      <div className="about">
+        <div className="about-top">
+          <Picture />
+          <p className="about-name">
+            Claude Enterprise
+            <br />
+            Spend Forecast
+          </p>
+          <p>
+            Mark Donsky · <a href="mailto:mark@donsky.org">mark@donsky.org</a>
+          </p>
+          {VERSION && (
+            <p className="about-version">
+              <a
+                className="version-tag"
+                href={`${CODE}/commit/${VERSION.commit}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Version ${VERSION.commit}, ${dateLabel(VERSION.date, true)}, on GitHub`}
+              >
+                Version {VERSION.commit} · {dateLabel(VERSION.date)}
+              </a>
+              {VERSION.isChanged && <span className="block">Plus uncommitted changes</span>}
+            </p>
+          )}
+        </div>
+        <p className="about-text">
+          Plan what Claude will cost an organization, get a budget approved, and track actual spend
+          against it.
         </p>
-      )}
+        <div className="about-links">
+          <a className="button" href={CODE} target="_blank" rel="noreferrer">
+            Code on GitHub
+          </a>
+          <a className="button" href={`${CODE}#readme`} target="_blank" rel="noreferrer">
+            README
+          </a>
+        </div>
+        <p className="about-note">
+          A working prototype built with Claude. It isn’t an Anthropic product. The example
+          companies, their usage, and their spend are made up.
+        </p>
+      </div>
     </Dialog>
   );
 }

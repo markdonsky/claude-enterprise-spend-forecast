@@ -82,7 +82,7 @@ export function Slider({ label, value, today, min = 0, max, step = 1, text, onCh
   );
 }
 
-export function Dialog({ title, onClose, small = false, children }) {
+export function Dialog({ title, onClose, small = false, className = '', children }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current.showModal();
@@ -90,7 +90,7 @@ export function Dialog({ title, onClose, small = false, children }) {
   return (
     <dialog
       ref={ref}
-      className={small ? 'small' : ''}
+      className={[small && 'small', className].filter(Boolean).join(' ')}
       aria-label={title}
       onClose={onClose}
       onClick={(event) => event.target === ref.current && onClose()}

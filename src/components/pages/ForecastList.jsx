@@ -91,7 +91,7 @@ const Welcome = ({ hasUsage, onNew }) => (
 
 const PICTURE = { width: 320, height: 124, floor: 122 };
 /** The sample organization's next quarter, drawn like the chart in every forecast, without its labels. */
-function Picture() {
+export function Picture() {
   const { points, top } = useMemo(() => {
     const company = companyOf(SAMPLE);
     const { plan, period } = nextQuarter(company, 0);
