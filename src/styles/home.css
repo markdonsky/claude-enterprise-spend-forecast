@@ -728,7 +728,14 @@ main > .back {
 }
 .companies {
   display: flex;
+  align-items: center;
   gap: 6px;
+}
+.companies-label {
+  margin-right: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
 }
 .companies button {
   display: grid;
@@ -792,7 +799,11 @@ main > .back {
   }
   .companies {
     flex: 1 1 100%;
+    flex-wrap: wrap;
     order: 1;
+  }
+  .companies-label {
+    flex: 1 1 100%;
   }
   /* The name and both buttons share the first row: the name may wrap, and the buttons show only their icons. */
   .prototype-bar > b {
@@ -1003,4 +1014,22 @@ main > .back {
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: 13px;
+}
+
+/* Above the list of forecasts: where things stand, and the next step. */
+.welcome.next {
+  margin-bottom: 36px;
+}
+.welcome.next > p {
+  max-width: 34em;
+}
+.next-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.forecast-list .list-title {
+  margin-bottom: 14px;
+  font-size: 22px;
 }

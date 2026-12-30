@@ -41,18 +41,25 @@ const startOf = ({ isPast, period }) => (isPast ? -12 : periodMonths(period)[0])
 
 export default function ForecastList({ state, onOpen, onNew, onDelete }) {
   const { companyId, forecasts } = state;
+  const rows = useMemo(
+    () =>
+      forecasts
+        .map((item) => summarize(companyId, item))
+        .sort((a, b) => b.start - a.start || b.item.id - a.item.id),
+    [companyId, forecasts],
+  );
   return (
     <div className="forecast-list num">
       {forecasts.length ? (
-        <section aria-labelledby="own-title">
-          <div className="row">
-            <h1 id="own-title">Forecasts</h1>
-            <button type="button" className="button primary" onClick={onNew}>
-              New forecast
-            </button>
-          </div>
-          <List {...{ companyId, forecasts, onOpen, onDelete }} />
-        </section>
+        <>
+          <Next {...{ rows, onOpen, onNew }} />
+          <section aria-labelledby="own-title">
+            <h2 id="own-title" className="list-title">
+              Forecasts
+            </h2>
+            <List {...{ rows, onOpen, onDelete }} />
+          </section>
+        </>
       ) : (
         <Welcome hasUsage={companyId !== NEW} onNew={onNew} />
       )}
@@ -88,6 +95,63 @@ const Welcome = ({ hasUsage, onNew }) => (
     </ol>
   </section>
 );
+
+/** How a forecast compares with its budget, in words: "$34,519 over budget". */
+const versus = (gap) =>
+  Math.abs(gap) < 0.5
+    ? 'on budget'
+    : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} budget`;
+
+/**
+ * For someone with forecasts: where things stand, and the most useful next step. That is the next forecast still
+ * in draft, or else the one in progress.
+ */
+function Next({ rows, onOpen, onNew }) {
+  const current = rows.find(({ stage, item }) => stage.id === 'progress' && item.budget);
+  const next = rows.filter(({ stage }) => stage.id === 'draft').at(-1);
+  const open = next ?? current;
+  return (
+    <section className="card welcome next" aria-labelledby="next-title">
+      <Picture />
+      <h1 id="next-title">Plan what Claude will cost next</h1>
+      <p>
+        {current && (
+          <>
+            {current.item.name} is {current.stage.done} of {current.stage.total} months in, and
+            expected to end{' '}
+            <Calc of={less('Expected spend', current.amount, 'Budget', current.item.budget.amount)}>
+              {versus(current.amount - current.item.budget.amount)}
+            </Calc>
+            .{' '}
+          </>
+        )}
+        {next
+          ? next.item.budget
+            ? `Your ${next.item.name} forecast is still a draft.`
+            : `Your ${next.item.name} forecast is ready to turn into a budget.`
+          : !current && 'Open a forecast below, or create a new one.'}
+      </p>
+      <div className="next-buttons">
+        {open && (
+          <button
+            type="button"
+            className="button primary large"
+            onClick={() => onOpen(open.item.id, open === next ? 'forecast' : 'track')}
+          >
+            {open === next ? `Continue ${open.item.name}` : `Track ${open.item.name}`}
+          </button>
+        )}
+        <button
+          type="button"
+          className={open ? 'button large' : 'button primary large'}
+          onClick={onNew}
+        >
+          New forecast
+        </button>
+      </div>
+    </section>
+  );
+}
 
 const PICTURE = { width: 320, height: 124, floor: 122 };
 /** The sample organization's next quarter, drawn like the chart in every forecast, without its labels. */
@@ -141,14 +205,7 @@ export function Picture() {
   );
 }
 
-function List({ companyId, forecasts, onOpen, onDelete }) {
-  const rows = useMemo(
-    () =>
-      forecasts
-        .map((item) => summarize(companyId, item))
-        .sort((a, b) => b.start - a.start || b.item.id - a.item.id),
-    [companyId, forecasts],
-  );
+function List({ rows, onOpen, onDelete }) {
   return (
     <div className="card list-card">
       <div className="list-row list-head" aria-hidden="true">
