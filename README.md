@@ -1,10 +1,29 @@
 # Claude Enterprise Spend Forecast
 
-Claude Enterprise Spend Forecast helps an organization plan what Claude will cost, get a budget approved, and track actual spend against it.
+Companies can see what Claude costs today, but not what it will cost as adoption grows. This prototype turns a forecast into a budget finance can approve, then tracks spend against it.
 
-I built this with Claude, first in the Claude app and then in Claude Code. It’s a working prototype, not an Anthropic product. The sample organization and its spend are made up.
+**[Open the prototype](https://claude.ai/artifact/E9HxqTEaDBYE1y5baQFtH6)**. There’s nothing to install.
 
-## Run it
+## See it in five minutes
+
+Select **Already using Claude** at the top. It’s a made-up company with 1,000 people and 13 agents.
+
+1. **See the problem.** Open **Q1 2027**, then **Track**. The quarter is heading $34,519 over budget, mostly because one agent did four times the work expected in January.
+2. **Plan the next quarter.** Open **Q2 2027**. The forecast is $1,044,185, and agents are about two-thirds of it.
+3. **Change the plan.** Select **Add a change** and describe one, such as “10 people join Engineering in April.”
+4. **Set the budget.** Open **Budget** and choose a buffer. The page shows whether it would have covered past periods.
+
+Then select **New to Claude** to see how a company with no usage gets its first forecast.
+
+## What’s real, and what isn’t
+
+- **Real:** the math, Anthropic’s model prices, and the $20 seat fee.
+- **Made up:** the companies, their usage, and most agent costs, because no published averages exist.
+- **Not connected:** approvals and spend limits stay in the prototype. Nothing changes in Claude.
+
+[METHOD.md](METHOD.md) explains the math and its sources.
+
+## Run it yourself
 
 You need [Node.js](https://nodejs.org) 22 or later.
 
@@ -13,38 +32,14 @@ npm install
 npm start
 ```
 
-The app opens in your browser. The bar at the top is only for the prototype. It switches between two example companies, and **Start over** clears your changes.
-
-## Try it
-
-**New to Claude:** Select **New forecast** and answer five questions about dates, people, usage, agents, and a name. Estimates start from benchmarks, because there’s no history yet.
-
-**Already using Claude:** This company has 1,000 people and 13 months of made-up usage, as of February 1, 2027.
-
-1. **Forecast:** Open **Q2 2027** to see expected spend, and how much higher it could go. Select any row to see what’s behind it.
-2. **Change the plan:** Select **Add a change** and describe it, such as “10 people join Engineering in April.” Review it before it’s added.
-3. **Budget:** Open the **Budget** tab, choose a buffer for higher spend, and mark the budget as approved. You can then set monthly spend limits from it.
-4. **Track:** Go back and open **Q1 2027**, then the **Track** tab. January has ended, and the quarter is heading over budget. The page shows why, and what to do about it. If a quiet month leaves budget unspent, you can use it to raise a busier month’s limits.
-
-## How it works
-
-- **People** cost a seat fee plus usage. Usage continues each group’s recent trend.
-- **Agents** cost the amount of work they do, times the average cost of each run.
-- **The number of people** never changes unless you change it.
-- **The high estimate** comes from testing the forecast on past months. A new organization has none, so it gets a wider range.
-
-[METHOD.md](METHOD.md) explains the math and lists the source of every benchmark. Some are placeholders, because Anthropic doesn’t publish typical costs for most agents.
-
-## Test it
-
-`npm test` checks the math against a separate calculation, using 5,000 planning questions. [CASES.md](CASES.md) lists each result, including the questions the prototype can’t answer yet. The tests show that the math is right. They don’t show how accurate a forecast would be for a real organization.
+`npm test` checks the forecast against a separate calculation, using 5,000 planning questions. [CASES.md](CASES.md) lists the results, including what it can’t answer yet. This shows the math is right, not how accurate a forecast would be for a real company.
 
 ## What I’d build next
 
-1. **Test it on real spend.** Forecast a past quarter, using only data from before it started. The goal is to be within 15%.
-2. **Publish approved benchmarks.** Replace the estimates and placeholders with Anthropic’s own figures for light, typical, and heavy use.
-3. **Find savings.** When a forecast is over budget, suggest changes and show what each would save.
-4. **Compare forecasts** side by side, before committing to a plan.
-5. **Add a finance view** that shows group totals, not individual usage.
-6. **Bring in agents from Claude Console,** whose costs are reported separately today.
-7. **Tie agent spend to results,** such as orders processed or issues resolved.
+1. **Prove it on real spend.** Forecast a quarter that has already ended, and aim to land within 15%. Nothing else matters if this fails.
+2. **Give finance its own view.** Show group totals only, and combine very small groups, so nobody’s individual usage is exposed.
+3. **Set limits for real.** Send approved budgets to Claude’s spend limits, with an admin approving every change.
+4. **Catch agent cost changes early.** Flag an agent when its cost or workload jumps, before it uses up the budget.
+5. **Connect spend to value.** Once costs are predictable, show what each budget produced.
+
+I built this with Claude, first in the Claude app and then in Claude Code. It’s a prototype, not an Anthropic product.
