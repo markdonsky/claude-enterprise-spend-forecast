@@ -43,10 +43,10 @@ Once finance trusts the forecast, the next steps are:
 
 ## If I had more time
 
-1. **Validate the workflow.** Test the full path with rollout leaders and finance leads: forecast, budget, finance approval, then spend limits.
-2. **Connect to Claude’s spend limits.** Send approved budgets to the spend limits Claude already has, with an admin approving every change.
-3. **Use real agent costs.** Replace the made-up agent costs with ones based on real usage.
-4. **Prove it on real spend.** Forecast a quarter that has already ended, and aim to land within 15%.
+1. **Prove it on real spend.** Forecast a quarter that has already ended, and aim to land within 15%.
+2. **Validate the workflow.** Test the full path with rollout leaders and finance leads: forecast, budget, finance approval, then spend limits.
+3. **Connect to Claude’s spend limits.** Send approved budgets to the spend limits Claude already has, with an admin approving every change.
+4. **Use real agent costs.** Replace the made-up agent costs with ones based on real usage.
 5. **Start from real usage.** Load a company’s own usage history, in place of the sample data.
 6. **Catch agent cost changes early.** Flag an agent when its cost or workload jumps, before it uses up the budget.
 

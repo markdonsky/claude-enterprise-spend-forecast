@@ -11,6 +11,7 @@ This covers the math, the sources, and the tests behind the prototype. To run it
 | **Active agents** | How much work each agent does, continuing its recent trend, × its average cost for each run                             |
 | **New agents**    | Agents you’ve planned, plus likely ones, based on how many started in the last six months                               |
 
+- **Seats** are shown by month, so they’re easy to add to usage. Anthropic [bills them for the year upfront](https://support.claude.com/en/articles/11526368-how-am-i-billed-for-my-enterprise-plan), so each month’s amount is a share of that bill, not an invoice.
 - **Trends** use the last six months. A trend adds about the same amount each month, so the percentage falls the further ahead you look. The page shows the average from the latest actual month to the forecast’s last one, so a longer forecast shows a lower rate. You can enter your own rate instead, up to 1,000% per month. It applies to every agent, so it can add up differently from the trend, where an agent at its maximum has stopped growing.
 - **A sudden jump** is pointed out when an agent’s work at least doubles in the latest month. The forecast still assumes it will last, because the page can’t know whether it will.
 - **A new agent** ramps up to its typical usage, then stays there unless you enter how much it will grow. That starts at 0%, because it has no history.
