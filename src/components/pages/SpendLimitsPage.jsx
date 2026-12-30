@@ -7,9 +7,10 @@ import { dollars, plural } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
 import { NEW_AGENTS } from '../../data/agents.js';
 import { NOT_STARTED, limitSchedule, stopDay, withLatest } from '../../model/budgets.js';
-import { todayFor, monthLabel, monthsBetween } from '../../model/time.js';
+import { todayFor, monthLabel, monthName, monthsBetween } from '../../model/time.js';
 import { MoreButton } from '../budget/ByGroupOrType.jsx';
 import { NumberField, Segmented } from '../shared/ui.jsx';
+import { copyText } from '../../lib/clipboard.js';
 
 // Claude's limits reset each month, so each month has its own. Member limits are the same all year.
 export const NO_LIMITS = { months: {}, members: {} };
@@ -49,6 +50,32 @@ export default function SpendLimitsPage({
   const [search, setSearch] = useState('');
   const [saved, setSaved] = useState(false);
   const [shownAgents, setShownAgents] = useState(10);
+  const [copied, setCopied] = useState(false);
+
+  /** This month's limits as a list to paste, grouped by where each one is set. */
+  const copyLimits = async () => {
+    const line = ([label, value]) => `- ${label}: ${dollarsOrNone(value)}`;
+    const text = [
+      `Spend limits for ${monthLabel(month)}, from the ${name} budget`,
+      '',
+      'On Claude’s Usage page',
+      ...(scope ? [] : [line(['Organization', limits.organization])]),
+      ...Object.entries(limits.groups).map(line),
+      ...Object.entries(limits.services).map(line),
+      ...(Object.keys(limits.workspaces ?? {}).length
+        ? [
+            '',
+            'In Claude Console, on each agent’s workspace',
+            ...Object.entries(limits.workspaces).map(([label, value]) =>
+              line([label === NEW_AGENTS ? NOT_STARTED : label, value]),
+            ),
+          ]
+        : []),
+    ].join('\n');
+    if ((await copyText(text)) === false) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
 
   const changeMonth = (part) => {
     setSaved(false);
@@ -142,6 +169,9 @@ export default function SpendLimitsPage({
           <button type="button" className="button primary" disabled={saved} onClick={save}>
             {saved ? 'Saved' : 'Save limits'}
           </button>
+          <button type="button" className="button" onClick={copyLimits}>
+            {copied ? 'Copied' : `Copy ${monthName(month)} limits`}
+          </button>
           {!saved && (
             <button type="button" className="button" onClick={onBack}>
               Cancel
@@ -194,7 +224,9 @@ export default function SpendLimitsPage({
         <div className="row">
           <div>
             <h2>Organization spend limit</h2>
-            <p className="muted">The most your organization can spend per month.</p>
+            <p className="muted">
+              The most your organization can spend per month. Set on Claude’s Usage page.
+            </p>
           </div>
           {scope ? (
             <span>
@@ -242,7 +274,10 @@ export default function SpendLimitsPage({
 
       <section className="card" aria-label="Spend limits">
         <div className="row">
-          <h2>Spend limits</h2>
+          <div>
+            <h2>Spend limits</h2>
+            <p className="muted">Limits for each group and service, set on Claude’s Usage page.</p>
+          </div>
           <Segmented label="Kind of limit" options={TABS} value={tab} onChange={setTab} />
         </div>
         {tab === 'groups' ? (
