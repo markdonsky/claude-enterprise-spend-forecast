@@ -21,12 +21,14 @@ const VIEWS = [
   { id: 'february', title: 'Already using Claude', about: '13 months of sample usage' },
 ];
 
-export default function PrototypeBar({ openId, onView, onReset }) {
+export default function PrototypeBar({ openId, onView, onHome, onReset }) {
   const [isResetting, setResetting] = useState(false);
   const [isAbout, setAbout] = useState(false);
   return (
     <div className="prototype-bar" role="region" aria-label="Prototype controls">
-      <b>{NAME}</b>
+      <button type="button" className="bar-name" onClick={onHome}>
+        {NAME}
+      </button>
       <div className="companies" role="group" aria-labelledby="companies-label">
         <span id="companies-label" className="companies-label">
           Sample organization:

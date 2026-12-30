@@ -719,12 +719,20 @@ main > .back {
   background: var(--inset);
   font-size: 13px;
 }
-.prototype-bar > b {
+.prototype-bar > .bar-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
   color: light-dark(#a34a28, #e59a7c);
   font-family: 'Anthropic Serif', 'Source Serif 4', Georgia, serif;
   font-size: 19px;
   font-weight: 500;
   line-height: 1.2;
+}
+.prototype-bar > .bar-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .companies {
   display: flex;
@@ -806,7 +814,7 @@ main > .back {
     flex: 1 1 100%;
   }
   /* The name and both buttons share the first row: the name may wrap, and the buttons show only their icons. */
-  .prototype-bar > b {
+  .prototype-bar > .bar-name {
     flex: 1 1 0;
     font-size: 17px;
   }
