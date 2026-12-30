@@ -31,7 +31,7 @@ export default function PrototypeBar({ openId, onView, onHome, onReset }) {
       </button>
       <div className="companies" role="group" aria-labelledby="companies-label">
         <span id="companies-label" className="companies-label">
-          Sample organization:
+          Sample organization
         </span>
         {VIEWS.map(({ id, title, about }) => (
           <button key={id} type="button" aria-pressed={id === openId} onClick={() => onView(id)}>

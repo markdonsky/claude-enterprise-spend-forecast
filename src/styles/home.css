@@ -739,10 +739,17 @@ main > .back {
   align-items: center;
   gap: 6px;
 }
+/* A thin line separates the product's name from the prototype's own controls. */
 .companies-label {
-  margin-right: 4px;
+  margin-right: 6px;
+  padding-left: 18px;
+  border-left: 1px solid var(--rule);
+  line-height: 32px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 .companies button {
@@ -812,6 +819,9 @@ main > .back {
   }
   .companies-label {
     flex: 1 1 100%;
+    padding-left: 0;
+    border-left: 0;
+    line-height: 1.4;
   }
   /* The name and both buttons share the first row: the name may wrap, and the buttons show only their icons. */
   .prototype-bar > .bar-name {
@@ -1031,11 +1041,47 @@ main > .back {
 .welcome.next > p {
   max-width: 34em;
 }
-.next-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
+.next-steps {
+  display: grid;
+  width: 100%;
+  max-width: 640px;
+  margin: 18px 0 26px;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+.next-step {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.next-step dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.next-step dd {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.next-step dd b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.next-step .link {
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .next-step {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .next-step dd:last-child {
+    grid-column: 2;
+  }
 }
 .forecast-list .list-title {
   margin-bottom: 14px;

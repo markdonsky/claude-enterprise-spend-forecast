@@ -96,59 +96,78 @@ const Welcome = ({ hasUsage, onNew }) => (
   </section>
 );
 
-/** How a forecast compares with its budget, in words: "$34,519 over budget". */
+/** How a forecast compares with its budget, in words: "$34,519 over its budget". */
 const versus = (gap) =>
   Math.abs(gap) < 0.5
     ? 'on budget'
-    : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} budget`;
+    : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} its budget`;
+
+/** One line in the card: Now or Next, what it's about, and where to go. */
+const Step = ({ when, name, label, action, onOpen, children }) => (
+  <div className="next-step">
+    <dt>{when}</dt>
+    <dd>
+      <b>{name}:</b> {children}
+    </dd>
+    <dd>
+      <button type="button" className="link" aria-label={label} onClick={onOpen}>
+        {action} <span aria-hidden="true">→</span>
+      </button>
+    </dd>
+  </div>
+);
 
 /**
- * For someone with forecasts: where things stand, and the most useful next step. That is the next forecast still
- * in draft, or else the one in progress.
+ * For someone with forecasts: the quarter in progress, and the next one still in draft, each with where to go
+ * next.
  */
 function Next({ rows, onOpen, onNew }) {
   const current = rows.find(({ stage, item }) => stage.id === 'progress' && item.budget);
   const next = rows.filter(({ stage }) => stage.id === 'draft').at(-1);
-  const open = next ?? current;
   return (
     <section className="card welcome next" aria-labelledby="next-title">
       <Picture />
       <h1 id="next-title">Plan what Claude will cost next</h1>
-      <p>
-        {current && (
-          <>
-            {current.item.name} is {current.stage.done} of {current.stage.total} months in, and
-            expected to end{' '}
-            <Calc of={less('Expected spend', current.amount, 'Budget', current.item.budget.amount)}>
-              {versus(current.amount - current.item.budget.amount)}
-            </Calc>
-            .{' '}
-          </>
-        )}
-        {next
-          ? next.item.budget
-            ? `Your ${next.item.name} forecast is still a draft.`
-            : `Your ${next.item.name} forecast is ready to turn into a budget.`
-          : !current && 'Open a forecast below, or create a new one.'}
-      </p>
-      <div className="next-buttons">
-        {open && (
-          <button
-            type="button"
-            className="button primary large"
-            onClick={() => onOpen(open.item.id, open === next ? 'forecast' : 'track')}
-          >
-            {open === next ? `Continue ${open.item.name}` : `Track ${open.item.name}`}
-          </button>
-        )}
-        <button
-          type="button"
-          className={open ? 'button large' : 'button primary large'}
-          onClick={onNew}
-        >
-          New forecast
-        </button>
-      </div>
+      {current || next ? (
+        <dl className="next-steps">
+          {current && (
+            <Step
+              when="Now"
+              name={current.item.name}
+              action="Track spend"
+              label={`Track ${current.item.name} spend`}
+              onOpen={() => onOpen(current.item.id, 'track')}
+            >
+              {current.stage.done} of {current.stage.total} months in, expected to end{' '}
+              <Calc
+                of={less('Expected spend', current.amount, 'Budget', current.item.budget.amount)}
+              >
+                {versus(current.amount - current.item.budget.amount)}
+              </Calc>
+            </Step>
+          )}
+          {next && (
+            <Step
+              when="Next"
+              name={next.item.name}
+              action={next.item.budget ? 'Open budget' : 'Create budget'}
+              label={`${next.item.budget ? 'Open' : 'Create'} the ${next.item.name} budget`}
+              onOpen={() => onOpen(next.item.id, 'budget')}
+            >
+              {next.item.budget ? 'budget not approved yet' : 'forecast ready, no budget yet'}
+            </Step>
+          )}
+        </dl>
+      ) : (
+        <p>Open a forecast below, or create a new one.</p>
+      )}
+      <button
+        type="button"
+        className={current || next ? 'button large' : 'button primary large'}
+        onClick={onNew}
+      >
+        New forecast
+      </button>
     </section>
   );
 }
