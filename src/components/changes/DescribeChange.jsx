@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { canAsk, connect, readWithClaude } from '../../claude/readWithClaude.js';
 import { curlyQuotes } from '../../lib/format.js';
 import { examplesFor, readChanges } from '../../model/readChanges.js';
+import { isComplete } from '../../model/planned.js';
 import ChangeForm from './ChangeForm.jsx';
 
 const FEW = 3; // examples to show
@@ -40,6 +41,11 @@ export default function DescribeChange(props) {
     const answer = await readWithClaude(said, company, plan, request.signal);
     setReading(null);
     if (answer && !answer.items.length) return setNote(curlyQuotes(answer.problem));
+    // If Claude left something out that the page's own reading has, such as how many people, use the page's.
+    const { company: now, plan: base } = latest.current;
+    const own = readChanges(said, now, base).items;
+    const isDone = (items) => items.length && items.every((item) => isComplete(now, base, item));
+    if (answer && !isDone(answer.items) && isDone(own)) return review(said, own);
     if (answer?.problem) setNote(curlyQuotes(answer.problem));
     return answer ? review(said, answer.items) : readHere(said);
   };

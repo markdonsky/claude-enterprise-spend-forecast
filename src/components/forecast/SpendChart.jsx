@@ -171,32 +171,41 @@ function Bar({ point, left, width, y, upward, hasValue, rangeLabel }) {
   );
 }
 
+/**
+ * The parts come first and add up to the total below them. Each part is rounded from the rounded totals, so the
+ * dollars shown always add up.
+ */
 function Tooltip({ point, left, upward }) {
   const estimate = (value) => shortDollars(roundEstimate(value));
-  const rows = [];
-  rows.push([point.type, dollars(point.total)]);
   const before = point.usual ?? point;
-  rows.push(['Agents', dollars(before.agents)]);
-  rows.push(['People', dollars(before.total - before.agents)]);
-  if (point.usual) rows.push(['Planned changes', signedDollars(point.total - point.usual.total)]);
-  if (point.budget) rows.push(['Budget', dollars(point.budget)]);
+  const [total, usual, agents] = [point.total, before.total, before.agents].map(Math.round);
+  const parts = [
+    ['Agents', dollars(agents)],
+    ['People', dollars(usual - agents)],
+    ...(point.usual ? [['Planned changes', signedDollars(total - usual)]] : []),
+  ];
+  const others = [];
+  if (point.budget) others.push(['Budget', dollars(point.budget)]);
   if (point.range)
-    rows.push(
+    others.push(
       upward
         ? ['High estimate', estimate(point.range[1])]
         : ['Estimated range', `${estimate(point.range[0])} to ${estimate(point.range[1])}`],
     );
+  const row = ([name, value], className) => (
+    <div key={name} className={className}>
+      <span>{name}</span>
+      <span>{value}</span>
+    </div>
+  );
   return (
     <>
       <span className="hover-line" style={{ left: `${left}%` }} />
       <div className={`tooltip num ${left > 50 ? 'to-left' : ''}`} style={{ left: `${left}%` }}>
         <b>{point.label}</b>
-        {rows.map(([name, value]) => (
-          <div key={name}>
-            <span>{name}</span>
-            <span>{value}</span>
-          </div>
-        ))}
+        {parts.map((part) => row(part))}
+        {row([point.type, dollars(total)], 'tooltip-total')}
+        {others.map((other, i) => row(other, i ? '' : 'tooltip-after'))}
       </div>
     </>
   );

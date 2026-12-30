@@ -258,7 +258,7 @@ const BEYOND = [
     /\b(back|returns?) to (normal|usual)\b/,
     'Give the earlier change a last month instead, and usage returns to normal after it.',
   ],
-  [/\bbudgets?\b/, 'This changes the budget, not the forecast. Create a budget from the forecast.'],
+  [/\bbudgets?\b/, 'This changes the budget, not the forecast. Change it on the Budget tab.'],
   [
     /%\s+(every|each|per|a) month\b/,
     'This is monthly growth. To set it, select Usage or Active agents in the forecast.',

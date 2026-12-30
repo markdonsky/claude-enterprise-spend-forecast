@@ -131,7 +131,9 @@ export function checkItem(item, text, company, plan) {
   const [from, to] = [monthFrom(item?.from), monthFrom(item?.to)];
   const unit = DAYS[item?.lasts?.unit];
   const days = unit && isAmount(item.lasts.count, 0) ? item.lasts.count * unit : null;
-  const end = to ?? from;
+  // People who join stay to the end of the forecast, unless Claude said when they leave. Anything else without
+  // an end lasts its first month.
+  const end = to ?? (amount.add != null && from != null ? openSpan(company, plan)[1] : from);
   const length = amount.times != null && days ? { days: daysEach(days, from, end) } : null;
   // People can only join a group.
   const fits = amount.add == null || about?.kind === 'group';

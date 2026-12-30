@@ -175,6 +175,10 @@ describe('Claude’s answers', () => {
       { about: null, newAgent: { type: 'Data analysis', tasks: 500 }, from: '2027-05' },
       'Data analysis starts in May 2027: 500 questions per month',
     ],
+    [
+      { about: { kind: 'group', name: 'Engineering' }, add: 10, from: '2027-04', to: null },
+      'Engineering: 10 people added, April to June 2027',
+    ],
   ])('checks %j', (item, words) => expect(check(item)).toBe(words));
 });
 

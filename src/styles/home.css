@@ -466,6 +466,61 @@ main > .back {
   font-size: 16px;
   font-weight: 500;
 }
+/* Finished forecasts, in a section that opens when selected. */
+.past-forecasts {
+  margin-top: 24px;
+}
+.past-forecasts summary {
+  width: fit-content;
+  color: var(--ink-soft);
+  font-weight: 500;
+  cursor: pointer;
+}
+.past-forecasts summary:hover {
+  color: var(--ink);
+}
+
+/* Pointing at a forecast's name shows its key assumptions, below the name. */
+.forecast-tip {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% - 10px);
+  left: 16px;
+  display: none;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--inverse);
+  font-size: 12.5px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+/* The name sits above the button's cover, so pointing at the name itself shows the tooltip. */
+.name-text {
+  position: relative;
+  z-index: 1;
+}
+.list-item:has(.name-text:hover, .row-name:focus-visible) .forecast-tip {
+  display: block;
+}
+.forecast-tip b {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.forecast-tip .tip-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 10px;
+}
+.forecast-tip .tip-row + .tip-row {
+  margin-top: 6px;
+}
+.forecast-tip .tip-row > span:first-child {
+  opacity: 0.65;
+}
 /* The name's button covers the row, under the other links. */
 .row-name::after {
   position: absolute;
@@ -806,26 +861,38 @@ main > .back {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-@media (max-width: 640px) {
+/* Below full width, the sample switcher moves to its own row, so nothing squeezes. */
+@media (max-width: 1100px) {
   .prototype-bar {
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 8px 12px;
+  }
+  .prototype-bar > .bar-name {
+    flex: 1 1 0;
   }
   .companies {
     flex: 1 1 100%;
-    flex-wrap: wrap;
     order: 1;
   }
   .companies-label {
-    flex: 1 1 100%;
     padding-left: 0;
     border-left: 0;
+  }
+}
+/* On a phone, the label gets its own line, the switcher's buttons share the width, and the bar's buttons show
+   only their icons. */
+@media (max-width: 640px) {
+  .prototype-bar {
+    padding: 10px 12px;
+  }
+  .companies {
+    flex-wrap: wrap;
+  }
+  .companies-label {
+    flex: 1 1 100%;
     line-height: 1.4;
   }
-  /* The name and both buttons share the first row: the name may wrap, and the buttons show only their icons. */
   .prototype-bar > .bar-name {
-    flex: 1 1 0;
     font-size: 17px;
   }
   .prototype-bar .bar-button {

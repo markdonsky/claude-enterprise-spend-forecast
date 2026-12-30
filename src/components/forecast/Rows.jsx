@@ -13,6 +13,7 @@ import { expectedStarts, jumpIn, ownCostReady } from '../../model/agentPlan.js';
 import { agentRows, rate, typicalUse } from '../../model/breakdown.js';
 import { EVERYONE, SEAT_FEE } from '../../model/constants.js';
 import { growthRate } from '../../model/growth.js';
+import { listEdits } from '../../model/edits.js';
 import { usersToday } from '../../model/people.js';
 import { plannedAgents } from '../../model/rollout.js';
 import { monthName, monthsBetween, totalFor } from '../../model/time.js';
@@ -32,6 +33,40 @@ export function seatWords(company, plan, result) {
   if (before === after)
     return `${count(Math.min(...seats))} to ${count(Math.max(...seats))} people, at $${SEAT_FEE} per month`;
   return `${count(before)} people, ${after > before ? 'growing' : 'falling'} to ${count(after)} by ${monthName(last)}, at $${SEAT_FEE} per month`;
+}
+
+/**
+ * A forecast's key assumptions in a few short lines, for the tooltip on its name in the list:
+ * { people: [line], agents: [line], changes: [title] }.
+ */
+export function forecastSummary(company, plan, result) {
+  const active = Object.keys(company.agents);
+  const planned = plannedAgents(plan);
+  const starts = company.isNew ? 0 : expectedStarts(company, plan);
+  const until = monthName(plan.span[1]);
+  const seats = seatWords(company, plan, result).replace(/, at \$\d+ per month$|\s×.*$/, '');
+  const people = [
+    seats,
+    company.isNew
+      ? typicalUse(company, plan).replace(/^Estimate: /, 'About ')
+      : `Usage per person ${rate(growthRate(company, plan, 'people'))}`,
+  ];
+  const later = planned.length
+    ? `${count(planned.length)} planned${starts ? `, and about ${count(starts)} more likely by ${until}` : ''}`
+    : starts
+      ? `About ${count(starts)} likely by ${until}`
+      : null;
+  const agents = [
+    active.length
+      ? `${plural(active.length, 'agent')} active, usage ${rate(growthRate(company, plan, 'agents'))}`
+      : null,
+    later && `New: ${later}`,
+  ].filter(Boolean);
+  return {
+    people,
+    agents: agents.length ? agents : ['None yet'],
+    changes: listEdits(company, plan).map(({ title }) => title),
+  };
 }
 
 export default function Rows({ company, plan, result, weights, place, onOpen }) {

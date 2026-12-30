@@ -79,7 +79,7 @@ export default function ForecastPage({
           <button type="button" className="button primary" onClick={() => open({ view: 'add' })}>
             Add a change
           </button>
-          <BudgetLine {...shared} budget={active.budget} onOpen={() => onTab('budget')} />
+          <BudgetLine {...shared} budget={active.budget} />
         </div>
       </section>
       <button

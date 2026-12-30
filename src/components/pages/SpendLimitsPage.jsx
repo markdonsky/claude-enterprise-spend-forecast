@@ -3,16 +3,10 @@
 import { difference, forecastDay, limitDay, listOf, sumOf } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo, useState } from 'react';
-import { count, dollars, plural } from '../../lib/format.js';
+import { dollars, plural } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
 import { NEW_AGENTS } from '../../data/agents.js';
-import {
-  NOT_STARTED,
-  limitSchedule,
-  stopDay,
-  withLatest,
-  usersStopped,
-} from '../../model/budgets.js';
+import { NOT_STARTED, limitSchedule, stopDay, withLatest } from '../../model/budgets.js';
 import { todayFor, monthLabel, monthsBetween } from '../../model/time.js';
 import { MoreButton } from '../budget/ByGroupOrType.jsx';
 import { NumberField, Segmented } from '../shared/ui.jsx';
@@ -54,7 +48,6 @@ export default function SpendLimitsPage({
   const [tab, setTab] = useState('groups');
   const [search, setSearch] = useState('');
   const [saved, setSaved] = useState(false);
-  const [hasMembers, setHasMembers] = useState(Object.values(spendLimits.members).some(Boolean));
   const [shownAgents, setShownAgents] = useState(10);
 
   const changeMonth = (part) => {
@@ -62,10 +55,6 @@ export default function SpendLimitsPage({
     setDraft({ ...draft, months: { ...draft.months, [month]: { ...limits, ...part } } });
   };
   const change = (kind, key, value) => changeMonth({ [kind]: { ...limits[kind], [key]: value } });
-  const changeMember = (group, value) => {
-    setSaved(false);
-    setDraft({ ...draft, members: { ...draft.members, [group]: value } });
-  };
   const save = () => {
     update({ spendLimits: draft });
     updateActive({
@@ -75,8 +64,6 @@ export default function SpendLimitsPage({
     });
     setSaved(true);
   };
-  const members = (group) =>
-    usersStopped(company, plan, group, result.groups[group], month, draft.members[group]);
   const reached = (kind, row) => stopDay(limits[kind][row.name] ?? Infinity, row.busy);
   const groups = mapped.groups.filter((row) =>
     row.name.toLowerCase().includes(search.trim().toLowerCase()),
@@ -136,8 +123,11 @@ export default function SpendLimitsPage({
         <button type="button" className="link" onClick={onBack}>
           ← Back to {name}
         </button>
-        <p className="muted small stand-in">This stands in for Claude’s existing Usage page.</p>
       </div>
+      <p className="stand-in-note">
+        <b>A preview of Claude’s spend limits.</b> In the product, these limits would be set on
+        Claude’s existing Usage page. This page shows what the approved budget would set up there.
+      </p>
 
       <section className="card import num" aria-label="From the approved budget">
         <div>
@@ -267,13 +257,7 @@ export default function SpendLimitsPage({
                 onChange={(event) => setSearch(event.target.value)}
               />
             )}
-            <Table
-              headings={[
-                'Group',
-                'Monthly limit',
-                ...(hasMembers ? ['Limit for each person'] : []),
-              ]}
-            >
+            <Table headings={['Group', 'Monthly limit']}>
               {groups.map((row) => (
                 <tr key={row.name}>
                   <td>
@@ -289,29 +273,9 @@ export default function SpendLimitsPage({
                     />
                     {nowNote('groups', row)}
                   </td>
-                  {hasMembers && (
-                    <td>
-                      <OptionalAmount
-                        label={`Limit for each person in ${row.name}`}
-                        value={draft.members[row.name]}
-                        onChange={(value) => changeMember(row.name, value)}
-                      />
-                      {draft.members[row.name] && (
-                        <small className="block">
-                          Would stop {count(members(row.name))} of{' '}
-                          {plural(row.users, 'person', 'people')}
-                        </small>
-                      )}
-                    </td>
-                  )}
                 </tr>
               ))}
             </Table>
-            {!hasMembers && (
-              <button type="button" className="link" onClick={() => setHasMembers(true)}>
-                Add a limit for each person
-              </button>
-            )}
           </>
         ) : (
           <>
@@ -456,24 +420,3 @@ const Table = ({ headings, children }) => (
     </table>
   </div>
 );
-
-/** Empty means no limit. */
-function OptionalAmount({ label, value, onChange }) {
-  const [draft, setDraft] = useState(null);
-  const save = () => {
-    if (draft !== null) onChange(parseInt(draft.replace(/[^\d]/g, ''), 10) || null);
-    setDraft(null);
-  };
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      aria-label={label}
-      placeholder="No limit"
-      value={draft ?? (value ? dollars(value) : '')}
-      onChange={(event) => setDraft(event.target.value)}
-      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-      onBlur={save}
-    />
-  );
-}

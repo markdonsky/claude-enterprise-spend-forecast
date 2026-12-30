@@ -13,6 +13,7 @@ import { forecastRange } from '../../model/range.js';
 import { monthName, periodMonths, periodWeights } from '../../model/time.js';
 import { trackBudget } from '../../model/tracking.js';
 import DeleteForecast from '../shared/DeleteForecast.jsx';
+import { forecastSummary } from '../forecast/Rows.jsx';
 import More from '../shared/More.jsx';
 
 const NEW = 'new'; // an organization with no usage yet
@@ -35,7 +36,8 @@ function summarize(companyId, item) {
       )
     : forecastParts({ company, plan: item.plan, result, weights: periodWeights(item.period) })
         .total;
-  return { item, amount, parts, stage: stageOf(company, item), start: startOf(item) };
+  const summary = item.isPast ? null : forecastSummary(company, item.plan, result);
+  return { item, amount, parts, summary, stage: stageOf(company, item), start: startOf(item) };
 }
 const startOf = ({ isPast, period }) => (isPast ? -12 : periodMonths(period)[0]);
 
@@ -48,6 +50,9 @@ export default function ForecastList({ state, onOpen, onNew, onDelete }) {
         .sort((a, b) => b.start - a.start || b.item.id - a.item.id),
     [companyId, forecasts],
   );
+  // Finished forecasts move to their own section, so the current ones stay at the top however many there are.
+  const past = rows.filter(({ stage }) => stage.id === 'complete');
+  const current = rows.filter(({ stage }) => stage.id !== 'complete');
   return (
     <div className="forecast-list num">
       {forecasts.length ? (
@@ -57,7 +62,13 @@ export default function ForecastList({ state, onOpen, onNew, onDelete }) {
             <h2 id="own-title" className="list-title">
               Forecasts
             </h2>
-            <List {...{ rows, onOpen, onDelete }} />
+            {current.length > 0 && <List rows={current} {...{ onOpen, onDelete }} />}
+            {past.length > 0 && (
+              <details className="past-forecasts" open={!current.length}>
+                <summary>Past forecasts ({past.length})</summary>
+                <List rows={past} {...{ onOpen, onDelete }} />
+              </details>
+            )}
           </section>
         </>
       ) : (
@@ -150,11 +161,13 @@ function Next({ rows, onOpen, onNew }) {
             <Step
               when="Next"
               name={next.item.name}
-              action={next.item.budget ? 'Open budget' : 'Create budget'}
-              label={`${next.item.budget ? 'Open' : 'Create'} the ${next.item.name} budget`}
+              action="Review budget"
+              label={`Review the ${next.item.name} budget`}
               onOpen={() => onOpen(next.item.id, 'budget')}
             >
-              {next.item.budget ? 'budget not approved yet' : 'forecast ready, no budget yet'}
+              {next.item.budget
+                ? 'budget not approved yet'
+                : 'forecast ready, budget not approved yet'}
             </Step>
           )}
         </dl>
@@ -259,7 +272,39 @@ const Progress = ({ done, total }) => (
 );
 
 /** The name opens the forecast from anywhere on the row. The amounts open what they're about. */
-function Row({ item, amount, parts, stage, onOpen, onDelete }) {
+const SHOWN_CHANGES = 3;
+/** A forecast's key assumptions, shown when someone points at its name. */
+function Summary({ id, item, summary }) {
+  const { people, agents, changes } = summary;
+  const lines = (label, list) => (
+    <div className="tip-row">
+      <span>{label}</span>
+      <span>
+        {list.map((line) => (
+          <span key={line} className="block">
+            {line}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+  const more = changes.length - SHOWN_CHANGES;
+  return (
+    <div className="forecast-tip num" id={id} role="tooltip">
+      <b>
+        {item.name} · {datesOf(item)}
+      </b>
+      {lines('People', people)}
+      {lines('Agents', agents)}
+      {lines('Changes', [
+        ...(changes.length ? changes.slice(0, SHOWN_CHANGES) : ['None planned']),
+        ...(more > 0 ? [`+ ${more} more`] : []),
+      ])}
+    </div>
+  );
+}
+
+function Row({ item, amount, parts, summary, stage, onOpen, onDelete }) {
   const [isDeleting, setDeleting] = useState(false);
   const { name, isPast, budget } = item;
   const gap = budget && amount - budget.amount;
@@ -282,10 +327,12 @@ function Row({ item, amount, parts, stage, onOpen, onDelete }) {
         <button
           type="button"
           className="row-name"
+          aria-describedby={summary ? `summary-${item.id}` : undefined}
           onClick={() => onOpen(item.isPast ? 'track' : 'forecast')}
         >
-          {name}
+          <span className="name-text">{name}</span>
         </button>
+        {summary && <Summary id={`summary-${item.id}`} item={item} summary={summary} />}
         <small>
           {datesOf(item)}, {scopeLabel(item.scope).toLowerCase()}
         </small>
@@ -310,8 +357,8 @@ function Row({ item, amount, parts, stage, onOpen, onDelete }) {
             </Calc>
           </Open>
         ) : (
-          <Open part="budget" label={`Create a budget for ${name}`}>
-            Create budget
+          <Open part="budget" label={`Review the ${name} budget`}>
+            Review budget
           </Open>
         )}
       </span>

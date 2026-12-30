@@ -169,8 +169,18 @@ blockquote {
 .import > :first-child {
   flex: 1 1 380px;
 }
-.stand-in {
-  max-width: 420px;
+/* Says that a page stands in for part of Claude that already exists. */
+.stand-in-note {
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid #d97757;
+  border-radius: 0 8px 8px 0;
+  background: var(--inset);
+  color: var(--ink-soft);
+}
+.stand-in-note b {
+  color: var(--ink);
+  font-weight: 500;
 }
 .block {
   display: block;
@@ -357,6 +367,19 @@ td input[type='text'] {
 }
 .tooltip .link {
   color: inherit;
+}
+/* In the chart's tooltip, the total sits under a line, below the parts it adds up. */
+.tooltip .tooltip-total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--inverse) 30%, transparent);
+  font-weight: 500;
+}
+.tooltip .tooltip-total span:first-child {
+  opacity: 1;
+}
+.tooltip .tooltip-after {
+  margin-top: 6px;
 }
 .legend {
   display: flex;
