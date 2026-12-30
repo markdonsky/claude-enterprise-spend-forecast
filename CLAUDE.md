@@ -1,4 +1,4 @@
-# Claude Spend Forecast
+# Claude Enterprise Spend Forecast
 
 A working prototype, built with React and Vite. README.md says what it does, and METHOD.md explains the math.
 

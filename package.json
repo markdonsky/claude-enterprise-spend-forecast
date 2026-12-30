@@ -1,5 +1,5 @@
 {
-  "name": "claude-spend-forecast",
+  "name": "claude-enterprise-spend-forecast",
   "description": "A working prototype that helps an organization budget for Claude",
   "private": true,
   "version": "0.1.0",

@@ -719,9 +719,20 @@ main > .back {
   background: var(--inset);
   font-size: 13px;
 }
-.prototype-bar > b {
+.prototype-bar .about-button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
   color: light-dark(#a34a28, #e59a7c);
+  font: inherit;
   font-weight: 500;
+  min-height: 34px;
+  cursor: pointer;
+}
+.prototype-bar .about-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .companies {
   display: flex;

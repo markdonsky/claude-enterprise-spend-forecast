@@ -1,6 +1,6 @@
-# Claude Spend Forecast
+# Claude Enterprise Spend Forecast
 
-Claude Spend Forecast helps an organization plan what Claude will cost, get a budget approved, and track actual spend against it.
+Claude Enterprise Spend Forecast helps an organization plan what Claude will cost, get a budget approved, and track actual spend against it.
 
 I built this with Claude, first in the Claude app and then in Claude Code. It’s a working prototype, not an Anthropic product. The sample organization and its spend are made up.
 
