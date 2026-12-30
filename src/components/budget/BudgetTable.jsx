@@ -1,4 +1,4 @@
-import { budgetParts, budgetSum, monthRows } from '../../model/explain.js';
+import { budgetParts, budgetSum, difference, monthRows } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useState } from 'react';
 import { dollars } from '../../lib/format.js';
@@ -67,7 +67,11 @@ export default function BudgetTable({
           <h2>Budget breakdown</h2>
           <p className="muted small breakdown-note">
             {onPart
-              ? `Split from the ${dollars(budget.amount)} budget. It changes with your buffer.`
+              ? `Split from the ${dollars(budget.amount)} budget, so it changes with your buffer. ${
+                  isMonths
+                    ? 'Change any month’s budget, and its buffer updates to match.'
+                    : 'Open a section to change a group’s or agent’s budget. Its buffer updates to match.'
+                }`
               : `Split from the approved ${dollars(budget.amount)} budget.`}
           </p>
         </div>
@@ -203,6 +207,7 @@ function Months({ budget, months, limits, onMonth }) {
           <tr>
             <th>Month</th>
             <th>{onMonth ? 'Forecast' : 'Original forecast'}</th>
+            <th>Buffer</th>
             <th>Budget</th>
             <th>
               Spend limit{' '}
@@ -220,6 +225,20 @@ function Months({ budget, months, limits, onMonth }) {
               <td>
                 <Calc of={() => explain.monthForecast(i)}>
                   {dollars(forecastInMonth(budget, month))}
+                </Calc>
+              </td>
+              <td>
+                <Calc
+                  of={() =>
+                    difference(
+                      'Budget',
+                      budget.monthly[i],
+                      'Forecast',
+                      forecastInMonth(budget, month),
+                    )
+                  }
+                >
+                  {dollars(budget.monthly[i] - forecastInMonth(budget, month))}
                 </Calc>
               </td>
               <td>
@@ -251,6 +270,11 @@ function Months({ budget, months, limits, onMonth }) {
                 }
               >
                 {dollars(budget.forecast)}
+              </Calc>
+            </td>
+            <td>
+              <Calc of={difference('Budget', budget.amount, 'Forecast', budget.forecast)}>
+                {dollars(budget.amount - budget.forecast)}
               </Calc>
             </td>
             <td>

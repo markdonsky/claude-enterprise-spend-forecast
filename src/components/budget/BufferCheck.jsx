@@ -59,7 +59,7 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
       </h3>
       <p className="muted">
         {isPast
-          ? `The same forecast was run on past months, then compared with what was actually spent. Each bar is one test of ${lengthWord(range.tests[0].months.length)} ${range.tests[0].months.length === 1 ? 'month' : 'months'}.`
+          ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one. Bars past the dashed line ran over a budget this size.`
           : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
       </p>
       <Bars {...{ bars, room, isPast }} />
