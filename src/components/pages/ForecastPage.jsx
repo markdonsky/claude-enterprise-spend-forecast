@@ -1,7 +1,7 @@
 // One page for every forecast: the total, the chart, what it's made of, and what someone changed. A budget and
 // actual spend appear in the same places once there are any.
 import { forecastParts } from '../../model/explain.js';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { EVERYONE } from '../../model/constants.js';
 import { withPeriod } from '../../model/forecasts.js';
 import { monthLabel, periodLabel, todayFor } from '../../model/time.js';
@@ -24,6 +24,7 @@ export default function ForecastPage({
   active,
   view,
   budget,
+  update,
   updateActive,
   onTab,
 }) {
@@ -37,7 +38,14 @@ export default function ForecastPage({
     setPlace(next);
     setRow(id);
   };
-  const close = () => open(null);
+  // The About dialog's tour can open Add a change. Closing the drawer forgets where it was asked to open.
+  useEffect(() => {
+    if (state.openAt === 'add') open({ view: 'add' });
+  }, [state.openAt]);
+  const close = () => {
+    open(null);
+    if (state.openAt) update({ openAt: null });
+  };
   const [showing, setShowing] = useState(false);
 
   // Only an approved budget shows on the chart. Choosing one is the next step.

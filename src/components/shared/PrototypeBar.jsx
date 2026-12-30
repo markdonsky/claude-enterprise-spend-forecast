@@ -23,7 +23,7 @@ const VIEWS = [
   { id: 'february', title: 'Already using Claude', about: '13 months of sample usage' },
 ];
 
-export default function PrototypeBar({ openId, onView, onHome, onReset }) {
+export default function PrototypeBar({ openId, onView, onHome, onReset, forecasts, onGo }) {
   const [isResetting, setResetting] = useState(false);
   const [isAbout, setAbout] = useState(false);
   return (
@@ -57,7 +57,16 @@ export default function PrototypeBar({ openId, onView, onHome, onReset }) {
           <span className="bar-label">Start over</span>
         </button>
       </div>
-      {isAbout && <About onClose={() => setAbout(false)} />}
+      {isAbout && (
+        <About
+          forecasts={forecasts}
+          onClose={() => setAbout(false)}
+          onGo={(place) => {
+            setAbout(false);
+            onGo(place);
+          }}
+        />
+      )}
       {isResetting && (
         <Dialog title="Start over?" small onClose={() => setResetting(false)}>
           <form
@@ -90,12 +99,31 @@ const TABS = [
   { id: 'next', title: 'Next', sections: ['What I’d build next', 'If I had more time'] },
 ];
 
+/**
+ * In the tour, the names of organizations, forecasts, and buttons go where they're about. A name links only while
+ * its forecast exists, so a link never leads nowhere.
+ */
+const TOUR = {
+  'Already using Claude': { org: 'february' },
+  'New to Claude': { org: 'new' },
+  'Q1 2027': { org: 'february', name: 'Q1 2027' },
+  Track: { org: 'february', name: 'Q1 2027', tab: 'track' },
+  'Q2 2027': { org: 'february', name: 'Q2 2027' },
+  'Add a change': { org: 'february', name: 'Q2 2027', openAt: 'add' },
+  Budget: { org: 'february', name: 'Q2 2027', tab: 'budget' },
+};
+
 /** A link in the README to one of its own files opens that file on GitHub. */
 const linkTo = (href) => (/^(https?:|mailto:|#)/.test(href) ? href : `${CODE}/blob/main/${href}`);
 
-const Pieces = ({ pieces }) =>
-  pieces.map((piece, i) =>
-    piece.bold ? (
+const Pieces = ({ pieces, placeOf }) =>
+  pieces.map((piece, i) => {
+    const place = piece.bold?.length === 1 && placeOf?.(piece.bold[0].text);
+    return place ? (
+      <button key={i} type="button" className="link tour-link" onClick={place}>
+        {piece.bold[0].text}
+      </button>
+    ) : piece.bold ? (
       <b key={i}>
         <Pieces pieces={piece.bold} />
       </b>
@@ -107,11 +135,11 @@ const Pieces = ({ pieces }) =>
       <code key={i}>{piece.code}</code>
     ) : (
       piece.text
-    ),
-  );
-const Inline = ({ text }) => <Pieces pieces={inlinePieces(text)} />;
+    );
+  });
+const Inline = ({ text, placeOf }) => <Pieces pieces={inlinePieces(text)} placeOf={placeOf} />;
 
-function Section({ title }) {
+function Section({ title, placeOf }) {
   const blocks = SECTIONS[title] ?? [];
   return (
     <section className="about-section" aria-label={title}>
@@ -120,7 +148,7 @@ function Section({ title }) {
         if (type === 'p')
           return (
             <p key={i}>
-              <Inline text={items[0]} />
+              <Inline text={items[0]} placeOf={placeOf} />
             </p>
           );
         const List = type;
@@ -128,7 +156,7 @@ function Section({ title }) {
           <List key={i}>
             {items.map((item, j) => (
               <li key={j}>
-                <Inline text={item} />
+                <Inline text={item} placeOf={placeOf} />
               </li>
             ))}
           </List>
@@ -139,9 +167,16 @@ function Section({ title }) {
 }
 
 /** What this is, who made it, where its code is, and which commit it was built from. The other tabs come from README.md. */
-function About({ onClose }) {
+function About({ forecasts, onClose, onGo }) {
   const [tab, setTab] = useState('overview');
   const shown = TABS.find(({ id }) => id === tab);
+  /** Where a name in the tour goes, as a click handler, or null if it goes nowhere. */
+  const placeOf = (text) => {
+    const place = TOUR[text];
+    const isThere =
+      place && (!place.name || forecasts[place.org]?.some(({ name }) => name === place.name));
+    return isThere ? () => onGo(place) : null;
+  };
   return (
     <Dialog title="About" small className="about-dialog" onClose={onClose}>
       <div className="about-tabs" role="tablist" aria-label="About">
@@ -166,7 +201,9 @@ function About({ onClose }) {
         aria-labelledby={`about-tab-${tab}`}
       >
         {shown.sections ? (
-          shown.sections.map((title) => <Section key={title} title={title} />)
+          shown.sections.map((title) => (
+            <Section key={title} title={title} placeOf={tab === 'tour' ? placeOf : null} />
+          ))
         ) : (
           <Overview />
         )}

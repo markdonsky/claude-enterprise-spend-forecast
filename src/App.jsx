@@ -86,7 +86,14 @@ export default function App({ saved }) {
       organizations: { ...now.organizations, [id]: update(now.organizations[id]) },
     }));
   const show = (id, view) => {
-    change(id, (now) => ({ ...now, tab: 'forecast', setup: null, activeId: null, ...view }));
+    change(id, (now) => ({
+      ...now,
+      tab: 'forecast',
+      setup: null,
+      activeId: null,
+      openAt: null,
+      ...view,
+    }));
     window.scrollTo(0, 0);
   };
   const state = all.organizations[openId];
@@ -97,6 +104,16 @@ export default function App({ saved }) {
         openId={openId}
         onView={(id) => show(id, {})}
         onHome={() => show(openId, {})}
+        forecasts={Object.fromEntries(
+          Object.entries(all.organizations).map(([id, { forecasts }]) => [
+            id,
+            forecasts.map(({ id, name }) => ({ id, name })),
+          ]),
+        )}
+        onGo={({ org, name, tab = 'forecast', openAt = null }) => {
+          const forecast = all.organizations[org].forecasts.find((item) => item.name === name);
+          show(org, { activeId: forecast?.id ?? null, tab, openAt });
+        }}
         onReset={() => setAll(startingPoint())}
       />
       {isHome ? (

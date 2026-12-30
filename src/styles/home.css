@@ -1037,6 +1037,12 @@ dialog.about-dialog {
 .about-section li::marker {
   color: var(--muted);
 }
+.about-section .tour-link {
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
 .about-section b {
   color: var(--ink);
   font-weight: 500;
