@@ -8,6 +8,7 @@ import { percent } from '../shared/Choose.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { companyFor, getCompany } from '../../data/companies.js';
 import { AGENT_TYPES } from '../../data/agentCatalog.js';
+import { NEW_AGENTS } from '../../data/agents.js';
 import { NEW_CUSTOMER, STARTER_AGENTS } from '../../data/newCustomer.js';
 import { count, dollars, dollarsAndCents, plural } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
@@ -16,7 +17,7 @@ import { freeName, scopeLabel, withPeriod } from '../../model/forecasts.js';
 import { agentSpendInMonth, forecast } from '../../model/forecast.js';
 import { growthRate } from '../../model/growth.js';
 import { addUsers, usersIn, usersToday } from '../../model/people.js';
-import { expectedStarts, removeNewAgent } from '../../model/agentPlan.js';
+import { agentInfo, expectedStarts, removeNewAgent } from '../../model/agentPlan.js';
 import { groupNames, planFor } from '../../model/plan.js';
 import { plannedAgents, resizeAgents } from '../../model/rollout.js';
 import { monthLabel, monthName, periodLabel, periodWeights } from '../../model/time.js';
@@ -62,8 +63,10 @@ const stepsFor = (company) => [
   },
   {
     name: 'Agents',
-    title: 'Which agents will you use?',
-    note: 'Agent spend is separate from people’s spend. You can plan more agents later.',
+    title: company.isNew ? 'Which agents will you use?' : 'What will your agents do?',
+    note: company.isNew
+      ? 'Agent spend is separate from people’s spend. You can plan more agents later.'
+      : 'Start from the agents you already run, change any you expect to do more or less, then add any you plan to start. Agent spend is separate from people’s spend.',
   },
   {
     name: 'Name',
@@ -354,12 +357,7 @@ function Agents({ company, plan, period, onPlan }) {
             onPlan(idOf(type) ? removeNewAgent(plan, idOf(type)) : planAgent(company, plan, type))
           }
         />
-        {others > 0 && (
-          <p className="muted setup-others">
-            The forecast also includes {plural(others, 'likely agent')} by {monthName(plan.span[1])}
-            , based on how many started in recent months.
-          </p>
-        )}
+        {others > 0 && <LikelyAgents {...{ company, plan, others }} />}
       </section>
       {chosen.map((name) => (
         <NewAgent key={name} {...{ company, plan, name, onPlan }} />
@@ -380,11 +378,14 @@ function ActiveAgents({ company, plan, period, active, onPlan }) {
   const now = company.past.at(-1).agents;
   const names = active.toSorted((a, b) => (now[b]?.cost ?? 0) - (now[a]?.cost ?? 0));
   const changed = names.filter((name) => agentEdits(company, plan, name).length);
+  /** What a change to one agent adds to the last month, or takes away. */
+  const effectOf = (name) =>
+    result.agents[name].total[last] -
+    forecast(company, resetAgent(company, plan, name)).agents[name].total[last];
   return (
     <>
       <p className="muted">
-        Each agent continues its own recent trend. Select one to change how much work it does, what
-        it costs, or its model.
+        Select an agent to change how much work it does, what it costs, or which model it uses.
       </p>
       <p className="agent-key muted">
         <span>
@@ -399,7 +400,12 @@ function ActiveAgents({ company, plan, period, active, onPlan }) {
       </p>
       {changed.length > 0 && (
         <p className="agent-changes" role="status">
-          <b>{plural(changed.length, 'agent')} changed.</b>{' '}
+          <b>You changed {changed.length > 1 ? plural(changed.length, 'agent') : changed[0]}</b>,
+          which adds{' '}
+          <Calc of={() => listOf(changed.map((name) => ({ label: name, value: effectOf(name) })))}>
+            {dollars(Math.abs(sum(changed.map(effectOf))))}
+          </Calc>{' '}
+          {sum(changed.map(effectOf)) >= 0 ? 'to' : 'less in'} {monthName(last)}.{' '}
           <button
             type="button"
             className="link"
@@ -467,7 +473,19 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
     1,
   );
   const height = (amount) => Math.max(1, (amount / highest) * 32);
-  const what = edits.map(({ title }) => title.replace(`${name}: `, ''));
+  // A maximum raised to match the work someone entered says so, in place of a second change.
+  const raised =
+    name in plan.most && plan.work[name] != null && plan.most[name] === plan.work[name];
+  const what = edits
+    .filter(({ id }) => !(raised && id === `most ${name}`))
+    .map(({ title }) => title.replace(`${name}: `, ''))
+    .map((text) =>
+      raised && text.endsWith(' per month') ? `${text}, above its usual maximum` : text,
+    );
+  // A maximum, such as the pull requests there are to review, can hold the forecast down.
+  const { tasks, most } = result.agents[name];
+  const isCapped =
+    !(name in plan.most) && Number.isFinite(most?.[last]) && tasks[last] >= most[last] - 0.5;
   return (
     <li className={[isOpen && 'is-open', isChanged && 'is-changed'].filter(Boolean).join(' ')}>
       <button type="button" aria-expanded={isOpen} onClick={onOpen}>
@@ -505,13 +523,13 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
       </svg>
       <div className="agent-stats">
         <span>
-          <small>{monthName(lastActual)}</small>
+          <small>{monthName(lastActual).slice(0, 3)}, actual</small>
           <Calc of={() => listOf([{ label: monthLabel(lastActual), value: amountIn(lastActual) }])}>
             {dollars(amountIn(lastActual))}
           </Calc>
         </span>
         <span>
-          <small>{monthName(last)}</small>
+          <small>{monthName(last).slice(0, 3)}, forecast</small>
           <Calc
             of={() =>
               forecastParts({ company, plan, result, weights: onlyMonth(last) }).agent(name)
@@ -521,11 +539,15 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
           </Calc>
         </span>
       </div>
+      {isCapped && (
+        <p className="agent-cap">
+          Capped at {count(most[last])} {agentInfo(company, plan, name).items} a month
+        </p>
+      )}
       {isChanged && (
         <div className="agent-change">
           <p>
-            <span className="changed-tag">Changed</span> {what[0]}
-            {what.length > 1 && `, and ${plural(what.length - 1, 'more change')}`}
+            <span className="changed-tag">Changed</span> {what.join('. ')}
           </p>
           <p>
             <Calc
@@ -533,7 +555,7 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
             >
               {dollars(Math.abs(later - usual[last]))}
             </Calc>{' '}
-            {later >= usual[last] ? 'more' : 'less'} in {monthName(last)} than the recent trend.{' '}
+            {later >= usual[last] ? 'more' : 'less'} in {monthName(last)} than its recent trend.{' '}
             <button
               type="button"
               className="link"
@@ -551,14 +573,46 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
 /** Weights for one month only, so a total is that month's amount. */
 const onlyMonth = (month) => periodWeights({ from: month, to: month });
 
+/** The agents nobody has planned yet, which the forecast includes because teams keep starting new ones. */
+function LikelyAgents({ company, plan, others }) {
+  const result = useMemo(() => forecast(company, plan), [company, plan]);
+  const last = plan.span[1];
+  return (
+    <p className="muted setup-others">
+      Your teams have been starting new agents every month, so the forecast also includes{' '}
+      {plural(others, 'likely agent')} by {monthName(last)}, which would cost{' '}
+      <Calc
+        of={() =>
+          forecastParts({ company, plan, result, weights: onlyMonth(last) }).agent(NEW_AGENTS)
+        }
+      >
+        {dollars(result.agents[NEW_AGENTS].total[last])}
+      </Calc>{' '}
+      that month. If you know what one will be, choose it above.
+    </p>
+  );
+}
+
 /** What the agents that are running cost now, and where that's heading. */
 function ActiveSpend({ company, plan, active }) {
   const result = useMemo(() => forecast(company, plan), [company, plan]);
+  // The same forecast with every change to an active agent undone: their recent trend.
+  const trend = useMemo(
+    () =>
+      forecast(
+        company,
+        active.reduce((some, name) => resetAgent(company, some, name), plan),
+      ),
+    [company, plan, active],
+  );
   const last = plan.span[1];
-  const later = sum(active.map((name) => result.agents[name].total[last]));
+  const inLast = (some) => sum(active.map((name) => some.agents[name].total[last]));
+  const later = inLast(result);
+  const usual = inLast(trend);
+  const isChanged = Math.abs(later - usual) >= 1;
   return (
     <p>
-      {plural(active.length, 'agent')} cost{active.length === 1 ? 's' : ''}{' '}
+      Your {plural(active.length, 'active agent')} cost{' '}
       <b>
         <Calc
           of={() =>
@@ -570,17 +624,36 @@ function ActiveSpend({ company, plan, active }) {
           {dollars(agentSpendInMonth(company.past.at(-1)))}
         </Calc>
       </b>{' '}
-      in {monthLabel(company.lastActual)}, and would cost{' '}
+      in {monthLabel(company.lastActual)}. At their recent pace, they’ll cost{' '}
       <b>
         <Calc
           of={() =>
-            listOf(active.map((name) => ({ label: name, value: result.agents[name].total[last] })))
+            listOf(active.map((name) => ({ label: name, value: trend.agents[name].total[last] })))
           }
         >
-          {dollars(later)}
+          {dollars(usual)}
         </Calc>
       </b>{' '}
-      in {monthLabel(last)}.
+      in {monthLabel(last)}
+      {isChanged ? (
+        <>
+          , or{' '}
+          <b>
+            <Calc
+              of={() =>
+                listOf(
+                  active.map((name) => ({ label: name, value: result.agents[name].total[last] })),
+                )
+              }
+            >
+              {dollars(later)}
+            </Calc>
+          </b>{' '}
+          with your changes.
+        </>
+      ) : (
+        '.'
+      )}
     </p>
   );
 }

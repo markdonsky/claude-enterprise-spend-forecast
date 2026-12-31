@@ -9,7 +9,6 @@ import {
   sumOf,
 } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
-import { LegendItem } from '../shared/ui.jsx';
 import { dollarLabels, dollars } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
 import { CHART_COLORS } from '../../lib/chart.js';
@@ -50,28 +49,14 @@ function columnsOf({ parts, from, to, monthly }) {
 }
 
 /** Spend in each column, with the total so far: { spend, gap, running, isActual }. */
-function compare(columns, rows) {
-  let running = 0;
-  return columns.map(({ months, budget }) => {
-    const own = rows.filter(({ id }) => months.includes(id));
-    const spend = sum(own.map((row) => row.spend));
-    running += spend - budget;
-    return { spend, gap: spend - budget, running, isActual: own.every((row) => row.isActual) };
-  });
-}
-const overOrUnder = (gap) =>
-  Math.abs(gap) < 0.5 ? 'On budget' : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'}`;
-
 /**
- * `most` is the largest budget someone can choose, so the columns grow as they move the slider. `rows` is spend in each
- * month, once there's something to compare with the budget. `approved` is the budget before any difference so far was
- * moved between months.
+ * `most` is the largest budget someone can choose, so the columns grow as they move the slider. `approved` is the
+ * budget before any difference so far was moved between months. Actual spend is on the Track tab, not here.
  */
-export default function BudgetPicture({ budget, approved, most, rows, isOriginal }) {
+export default function BudgetPicture({ budget, approved, most, isOriginal }) {
   const { forecast, amount } = budget;
   const columns = columnsOf(budget);
   const totals = Object.fromEntries(TYPES.map(({ id }) => [id, sum(columns.map((c) => c[id]))]));
-  const compared = rows && compare(columns, rows);
   const explain = budgetParts(budget);
   const buffer = less('Budget', amount, 'Forecast', forecast);
   const madeOf = { seats: explain.seats, usage: explain.usage, agents: explain.agents, buffer };
@@ -80,10 +65,18 @@ export default function BudgetPicture({ budget, approved, most, rows, isOriginal
   );
   const isMoved = approved?.monthly.some((value, i) => Math.abs(value - budget.monthly[i]) >= 0.5);
   const top =
-    Math.max(
-      1,
-      ...columns.map((c, i) => Math.max(c.budget, c.forecast, compared?.[i].spend ?? 0)),
-    ) * Math.max(1, (most ?? 0) / (amount || 1));
+    Math.max(1, ...columns.map((c) => Math.max(c.budget, c.forecast))) *
+    Math.max(1, (most ?? 0) / (amount || 1));
+  /** What a column's budget is made of: the forecast for each kind of spend, then the buffer. */
+  const columnParts = (column) => ({
+    ...sumOf(
+      TYPES.map(({ id, name }) => ({
+        label: name,
+        value: id === 'buffer' ? column.budget - column.forecast : column[id],
+      })),
+    ),
+    label: `${column.label} budget`,
+  });
   const short = dollarLabels(columns.map((column) => column.budget));
   const height = (value) => `${(Math.max(0, value) / top) * 100}%`;
   return (
@@ -130,42 +123,28 @@ export default function BudgetPicture({ budget, approved, most, rows, isOriginal
         role="group"
         aria-label="Budget by month"
       >
-        {columns.map((column, i) => (
+        {columns.map((column) => (
           <div key={column.label}>
             <div className="column">
-              {/* With spend to compare, the table below has the amounts, and the line needs the room. */}
-              {!compared && (
-                <span style={{ bottom: height(Math.max(column.budget, column.forecast)) }}>
-                  <Calc
-                    of={sumOf(
-                      TYPES.map(({ id, name }) => ({
-                        label: name,
-                        value: id === 'buffer' ? column.budget - column.forecast : column[id],
-                      })),
-                    )}
-                  >
-                    {columns.length > FEW ? short(column.budget) : dollars(column.budget)}
-                  </Calc>
-                </span>
-              )}
+              <span style={{ bottom: height(Math.max(column.budget, column.forecast)) }}>
+                <Calc of={() => columnParts(column)}>
+                  {columns.length > FEW ? short(column.budget) : dollars(column.budget)}
+                </Calc>
+              </span>
               <div style={{ height: height(Math.max(column.budget, column.forecast)) }}>
-                {TYPES.toReversed().map(
-                  ({ id, color }) =>
-                    column[id] > 0 && (
-                      <i
-                        key={id}
-                        className={id}
-                        style={{ flexGrow: column[id], background: color }}
-                      />
-                    ),
-                )}
+                <Calc className="bar-calc" of={() => columnParts(column)}>
+                  {TYPES.toReversed().map(
+                    ({ id, color }) =>
+                      column[id] > 0 && (
+                        <i
+                          key={id}
+                          className={id}
+                          style={{ flexGrow: column[id], background: color }}
+                        />
+                      ),
+                  )}
+                </Calc>
               </div>
-              {compared && (
-                <em
-                  className={compared[i].gap > 0.5 ? 'over' : ''}
-                  style={{ bottom: height(compared[i].spend) }}
-                />
-              )}
             </div>
             <small>{column.short}</small>
           </div>
@@ -181,95 +160,12 @@ export default function BudgetPicture({ budget, approved, most, rows, isOriginal
           .
         </p>
       )}
-      {budget.madeAfter + budget.from >= -24 && budget.from < 0 && compared && (
+      {budget.madeAfter + budget.from >= -24 && budget.from < 0 && approved && (
         <p className="budget-key">
           This budget was made at the end of {monthLabel(budget.madeAfter - 12)}. Earlier months
           show what they had already cost, so the buffer is only for the months after.
         </p>
       )}
-      {compared && (
-        <>
-          <p className="budget-key">
-            <LegendItem kind="spend-line">
-              {compared.every(({ isActual }) => isActual)
-                ? 'Actual spend'
-                : compared.some(({ isActual }) => isActual)
-                  ? 'Actual spend, then the latest forecast'
-                  : 'Latest forecast'}
-              {compared.some(({ gap }) => gap > 0.5) && '. Red is over budget.'}
-            </LegendItem>
-          </p>
-          <Comparison {...{ columns, compared }} />
-        </>
-      )}
     </CopyChart>
-  );
-}
-
-/** Each month over or under, then the running total. A few months go across, under their columns. */
-function Comparison({ columns, compared }) {
-  const upTo = (i, list, field) => sum(list.slice(0, i + 1).map((item) => item[field]));
-  const lines = [
-    { title: 'Budget', cell: (i) => dollars(columns[i].budget) },
-    {
-      title: 'Spend',
-      cell: (i) => (
-        <>
-          {dollars(compared[i].spend)}
-          {!compared[i].isActual && <small>Forecast</small>}
-        </>
-      ),
-    },
-    {
-      title: 'Over or under',
-      gap: (i) => compared[i].gap,
-      of: (i) => less('Spend', compared[i].spend, 'Budget', columns[i].budget),
-    },
-    {
-      title: 'Running total',
-      gap: (i) => compared[i].running,
-      of: (i) =>
-        less(
-          'Spend so far',
-          upTo(i, compared, 'spend'),
-          'Budget so far',
-          upTo(i, columns, 'budget'),
-        ),
-    },
-  ];
-  const cell = ({ title, cell, gap, of }, i) => (
-    <td key={`${title} ${i}`} className={gap?.(i) > 0.5 ? 'over' : ''}>
-      {gap ? <Calc of={of(i)}>{overOrUnder(gap(i))}</Calc> : cell(i)}
-    </td>
-  );
-  const isAcross = columns.length <= FEW;
-  return (
-    <div className="table-scroll">
-      <table className={isAcross ? 'comparison across' : 'comparison'}>
-        <thead>
-          <tr>
-            <th>{isAcross ? <span className="visually-hidden">Amount</span> : 'Month'}</th>
-            {(isAcross ? columns : lines).map(({ short, title }) => (
-              <th key={short ?? title}>{short ?? title}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {isAcross
-            ? lines.map((line) => (
-                <tr key={line.title}>
-                  <th>{line.title}</th>
-                  {columns.map((_, i) => cell(line, i))}
-                </tr>
-              ))
-            : columns.map(({ label }, i) => (
-                <tr key={label}>
-                  <th>{label}</th>
-                  {lines.map((line) => cell(line, i))}
-                </tr>
-              ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

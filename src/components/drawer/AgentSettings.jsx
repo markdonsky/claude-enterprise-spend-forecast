@@ -6,6 +6,7 @@ import { agentRange } from '../../model/explain.js';
 import { useMemo, useState } from 'react';
 import { costSource } from '../../data/costSources.js';
 import { departmentOf } from '../../data/companies.js';
+import { AGENTS } from '../../data/agents.js';
 import {
   count,
   dollars,
@@ -168,6 +169,19 @@ export default function AgentSettings({ company, plan, period, weights, name, on
   const buildUp = (isNew && plan.agents[name].buildUp) || 1;
   const grows = isNew && Boolean(plan.agents[name].growth);
   const most = plan.most[name] !== undefined ? plan.most[name] : usualMost(company, plan, name);
+  // Whether the maximum holds the forecast down in any month, and where the maximum comes from.
+  const isCapped =
+    !isNew &&
+    most != null &&
+    (Math.max(...steps) > most ||
+      monthsBetween(start, end).some(
+        (month) => forecastAgent(company, plan, name).tasks[month] >= most - 0.5,
+      ));
+  const perPerson = company.most?.[name];
+  const capText =
+    plan.most[name] !== undefined || !perPerson
+      ? `At most ${count(most)} ${items} a month, the maximum you set.`
+      : `At most ${count(most)} ${items} a month: ${count(perPerson)} for each of the ${count(company.agents[name].users)} people in ${AGENTS[name]?.department ?? 'the group it serves'}. This is a sample assumption.`;
   const teams = [...new Set(company.groupNames.map(departmentOf))];
   const title = `${items[0].toUpperCase()}${items.slice(1)} per month`;
   return (
@@ -181,20 +195,28 @@ export default function AgentSettings({ company, plan, period, weights, name, on
       ) : (
         <GrowthSlider
           label={title}
-          amounts={steps.map((amount, i) => ({
-            text: `${count(amount)} per month`,
-            shown: (
-              <Calc of={i === TREND_STEP ? trendParts : () => stepParts(i, amount)}>
-                {count(amount)} per month
-              </Calc>
-            ),
-          }))}
+          amounts={steps.map((amount, i) => {
+            // Above the maximum, the forecast uses the maximum, so the step says so.
+            const isOver = most != null && amount > most;
+            const used = isOver ? most : amount;
+            return {
+              text: `${count(used)} per month${isOver ? ', the maximum' : ''}`,
+              shown: (
+                <>
+                  <Calc of={i === TREND_STEP ? trendParts : () => stepParts(i, amount)}>
+                    {count(used)} per month
+                  </Calc>
+                  {isOver && ', the maximum'}
+                </>
+              ),
+            };
+          })}
           level={level}
           nearest={distance.indexOf(Math.min(...distance))}
           own={
             pace != null
               ? `Your own growth: ${percent(pace)} per month.`
-              : `Your own amount: ${count(work)} per month.`
+              : `Your own amount: ${count(plan.work[name] ?? work)} per month.`
           }
           fields={
             <>
@@ -202,7 +224,12 @@ export default function AgentSettings({ company, plan, period, weights, name, on
                 title={title}
                 label={`${title}, custom amount`}
                 value={work}
-                onChange={(value) => setVolume(Math.round(value))}
+                onChange={(value) => {
+                  // Entering more than the maximum means the maximum is too low, so it rises to match.
+                  const tasks = Math.round(value);
+                  const next = setWork(plan, name, tasks);
+                  onPlan(most != null && tasks > most ? setMaxWork(next, name, tasks) : next);
+                }}
               />
               <GrowthField
                 title="Or growth per month"
@@ -221,6 +248,14 @@ export default function AgentSettings({ company, plan, period, weights, name, on
             text={`${count(info.tasks)} in ${monthLabel(company.lastActual)}. The recent trend continues the trend from ${trendData.range}.`}
             data={trendData}
           />
+          {isCapped && (
+            <p className="cap-note">
+              {capText}{' '}
+              <button type="button" className="link" onClick={() => setOpen(true)}>
+                Change the maximum
+              </button>
+            </p>
+          )}
         </GrowthSlider>
       )}
       {isNew && (

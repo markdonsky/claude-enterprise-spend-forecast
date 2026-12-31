@@ -42,7 +42,7 @@ export default function BudgetPage({
     if (isDraft || !active.budget) return null;
     const { budget, carries } = active;
     const tracked = trackBudget({ company, budget, result: view.result, carries });
-    return tracked.hasStarted || hasMoved ? tracked.rows : null;
+    return tracked.hasStarted || hasMoved ? tracked : null;
   }, [company, active.budget, active.carries, view.result, isDraft, hasMoved]);
   const variances = company.isNew || active.isPast ? null : largestVariances(company);
   const drivers = useMemo(
@@ -85,7 +85,6 @@ export default function BudgetPage({
           budget={budget}
           approved={isDraft ? null : active.budget}
           most={isDraft ? budgetChoices(range).at(-1)?.amount : null}
-          rows={compared}
           isOriginal={!isDraft && hasMoved}
         />
         <WhoseBuffer {...{ company, budget, variances }} />
@@ -112,16 +111,42 @@ export default function BudgetPage({
             />
           </div>
         ) : (
-          hasMoved && (
+          compared && (
             <p className="num">
-              The forecast has changed since this budget was approved. It’s now{' '}
-              <b>
-                <Calc of={difference('Forecast', range.estimate, 'Budget', budget.amount)}>
-                  {dollars(Math.abs(range.estimate - budget.amount))}{' '}
-                  {range.estimate > budget.amount ? 'over' : 'under'} budget
-                </Calc>
-              </b>
-              .
+              {compared.hasStarted ? (
+                <>
+                  With actual spend through {monthLabel(company.lastActual)} and the latest forecast
+                  after that, {rangeLabel(budget.from, budget.to)} is heading{' '}
+                  <b>
+                    <Calc
+                      of={difference(
+                        'Actual and forecast',
+                        compared.total,
+                        'Budget',
+                        budget.amount,
+                      )}
+                    >
+                      {dollars(Math.abs(compared.total - budget.amount))}{' '}
+                      {compared.total > budget.amount ? 'over' : 'under'} budget
+                    </Calc>
+                  </b>
+                  .
+                </>
+              ) : (
+                <>
+                  The forecast has changed since this budget was approved. It’s now{' '}
+                  <b>
+                    <Calc of={difference('Forecast', range.estimate, 'Budget', budget.amount)}>
+                      {dollars(Math.abs(range.estimate - budget.amount))}{' '}
+                      {range.estimate > budget.amount ? 'over' : 'under'} budget
+                    </Calc>
+                  </b>
+                  .
+                </>
+              )}{' '}
+              <button type="button" className="link" onClick={() => onTab('track')}>
+                See how it’s tracking
+              </button>
             </p>
           )
         )}

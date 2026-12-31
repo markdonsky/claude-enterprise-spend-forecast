@@ -30,7 +30,7 @@ const STAGES = [
   {
     id: 'progress',
     title: 'In progress',
-    text: () => 'As each month ends, its actual spend appears next to its budget.',
+    text: () => 'As each month ends, the Track tab compares its actual spend with its budget.',
   },
   {
     id: 'complete',
