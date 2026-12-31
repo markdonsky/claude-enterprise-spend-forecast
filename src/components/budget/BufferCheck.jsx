@@ -9,6 +9,8 @@ import {
   overPlanParts,
   overBy,
   pastPeriodsParts,
+  roomParts,
+  setAsideParts,
   sharePercent,
   usingMoreParts,
 } from '../../model/explain.js';
@@ -18,6 +20,7 @@ import { count, dollars, dollarsAndCents, missPercent } from '../../lib/format.j
 import {
   allOverPlan,
   pastOverages,
+  hasSpendLeft,
   roomIn,
   sharesShort,
   usingMore,
@@ -63,6 +66,18 @@ export default function BufferCheck({ company, plan, range, weights, amount, bud
           : [],
     [company, plan, range, weights, isPast],
   );
+  if (!hasSpendLeft(range))
+    return (
+      <p className="muted buffer-check">
+        No {range.spent > 0 ? 'more ' : ''}spend is forecast, so there’s nothing to go over plan.
+      </p>
+    );
+  if (!bars.length && company.isNew)
+    return (
+      <p className="muted buffer-check">
+        This forecast is only seat fees. They’re set prices, so there’s nothing to go over plan.
+      </p>
+    );
   if (!bars.length)
     return (
       <p className="muted buffer-check">
@@ -95,11 +110,16 @@ export default function BufferCheck({ company, plan, range, weights, amount, bud
           {...{ bars, room, isPast, amount, buffer }}
           most={most}
           estimate={range.estimate}
-          forecastCalc={() => forecastParts({ company, result: forecast(company, plan), weights })}
+          forecastCalc={
+            forecastParts({ company, plan, result: forecast(company, plan), weights }).total
+          }
         />
         <p aria-live="polite">
           {isPast ? (
-            <PastResult bars={bars} room={room} covered={covered} />
+            <>
+              <PastResult bars={bars} room={room} covered={covered} />
+              <SetAside {...{ bars, range, room, amount }} />
+            </>
           ) : (
             <UsingMoreResult
               {...{ bars, room, buffer, budget }}
@@ -142,6 +162,40 @@ function PastResult({ bars, room, covered }) {
       )}
       .{missed.length > 0 && ` It would have been too small for ${listNames(missed)}.`}
     </>
+  );
+}
+
+/**
+ * Why a past period can be too small to cover when the whole buffer looks large enough: part of the buffer is for agents
+ * with no history to test, and the rest is what past periods are compared with.
+ */
+function SetAside({ bars, range, room, amount }) {
+  if (room < 0.005) return null;
+  const { added, addedNew, addedModel } = range;
+  // The closest period it didn't cover, if it would look the same as the room in whole percentages.
+  const close = bars
+    .filter(({ over }) => over > room + 1e-6 && Math.round(over * 100) <= Math.round(room * 100))
+    .sort((a, b) => a.over - b.over)[0];
+  if (added < 0.5 && !close) return null;
+  const exact = (share) => `${(share * 100).toFixed(close ? 2 : 1)}%`;
+  const agents = [
+    addedNew >= 0.5 && 'new agents',
+    addedModel >= 0.5 && 'agents on a new model',
+  ].filter(Boolean);
+  const left = <Calc of={roomParts(range, amount, exact(room))}>{exact(room)}</Calc>;
+  return (
+    <span className="block">
+      {added >= 0.5 ? (
+        <>
+          <Calc of={setAsideParts(range)}>{dollars(added)}</Calc> of the buffer is for{' '}
+          {listNames(agents)}, which have no history to test. That leaves room for {left} over the
+          forecast
+        </>
+      ) : (
+        <>This budget has room for {left} over the forecast</>
+      )}
+      {close && `, and ${close.name} went ${exact(close.over)} over`}.
+    </span>
   );
 }
 

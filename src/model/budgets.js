@@ -103,6 +103,9 @@ export const startingBudget = (range, confidence) =>
 const bufferOf = ({ amount, forecast }) => amount / forecast - 1;
 /** "13% above the forecast" */
 export function bufferLabel(budget) {
+  // A percentage of nothing doesn't mean anything.
+  if (budget.forecast < 0.5)
+    return budget.amount < 0.5 ? 'the same as the forecast' : 'above the forecast';
   const buffer = bufferOf(budget);
   const percent = Math.round(Math.abs(buffer) * 100);
   if (!percent) return 'the same as the forecast';

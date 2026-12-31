@@ -1,8 +1,8 @@
 // One group of tests for each problem someone found while using the prototype, so none of them comes back.
 import { describe, expect, it } from 'vitest';
 import { companyFor } from '../src/data/companies.js';
-import { NEW_CUSTOMER } from '../src/data/newCustomer.js';
-import { axisFor } from '../src/lib/chart.js';
+import { NEW_CUSTOMER, STARTER_AGENTS } from '../src/data/newCustomer.js';
+import { axisFor, barParts } from '../src/lib/chart.js';
 import { axisDollars, dollarLabels, roundEstimate } from '../src/lib/format.js';
 import { sum } from '../src/lib/math.js';
 import {
@@ -18,8 +18,14 @@ import {
   looksOff,
   overBy,
 } from '../src/model/explain.js';
-import { allOverPlan, sharesShort, usingMore } from '../src/model/bufferCheck.js';
-import { budgetParts, changeBudget, draftBudget, shortfall } from '../src/model/budgets.js';
+import { allOverPlan, sharesShort, usingMore, hasSpendLeft } from '../src/model/bufferCheck.js';
+import {
+  budgetParts,
+  changeBudget,
+  draftBudget,
+  shortfall,
+  bufferLabel,
+} from '../src/model/budgets.js';
 import {
   growthDrivers,
   changesByRow,
@@ -45,7 +51,8 @@ import { addNewGroup, addUsers } from '../src/model/people.js';
 import { AGENT_MISS, forecastRange } from '../src/model/range.js';
 import { readChanges } from '../src/model/readChanges.js';
 import { SPEND_GOAL } from '../src/model/readExpected.js';
-import { firstPlan } from '../src/model/rollout.js';
+import { addAgentOfType } from '../src/model/planned.js';
+import { firstPlan, setUse } from '../src/model/rollout.js';
 import { periodFrom, periodWeights, totalFor } from '../src/model/time.js';
 import { trackBudget } from '../src/model/tracking.js';
 
@@ -752,5 +759,76 @@ describe('QA-10: a share can fall short even when the total covers a case', () =
   it('says nothing when every share covers its own case', () => {
     const roomy = { ...budget, split: { 'Everyone else': 33000, Outreach: 9000 } };
     expect(sharesShort(bars, roomy, 9000)).toEqual([]);
+  });
+});
+
+describe('a change that lowers spend, in the monthly chart', () => {
+  const bar = (before, after) =>
+    barParts({ ...after, usual: before && { total: before.total, agents: before.agents } });
+  const both = { total: 11000, agents: 2000 };
+
+  it('shows only agents once everyone has left', () => {
+    expect(bar(both, { total: 2000, agents: 2000 })).toEqual({
+      agents: 2000,
+      people: 0,
+      coming: 0,
+      was: 11000,
+    });
+  });
+  it('shows only people once every agent has stopped', () => {
+    expect(bar(both, { total: 9000, agents: 0 })).toMatchObject({ agents: 0, people: 9000 });
+  });
+  it('shows what’s left when one goes down and the other goes up', () => {
+    const swapped = bar(both, { total: 12000, agents: 8000 });
+    expect(swapped).toMatchObject({ agents: 8000, people: 4000, coming: 0 });
+  });
+  it('keeps an increase as its own part, counted once', () => {
+    const { agents, people, coming } = bar(both, { total: 13000, agents: 3000 });
+    expect([agents, people, coming]).toEqual([2000, 9000, 2000]);
+  });
+  it('always adds up to the month’s total', () => {
+    for (const after of [0, 500, 11000, 20000])
+      for (const agents of [0, after / 3, after]) {
+        const parts = bar(both, { total: after, agents });
+        expect(parts.agents + parts.people + parts.coming).toBeCloseTo(after, 6);
+      }
+  });
+});
+
+describe('a forecast of $0', () => {
+  const zero = setUse(setUse(small, 'Developers', 0), 'Everyone else', 0);
+  const plan = { ...zero, newGroups: {} };
+  const weights = periodWeights(firstQuarter);
+  const result = forecast(NEW_CUSTOMER, plan);
+  const range = forecastRange(NEW_CUSTOMER, result, weights, plan);
+
+  it('has no spend to go over, and no range to explain', () => {
+    expect(range.estimate).toBe(0);
+    expect(hasSpendLeft(range)).toBe(false);
+    expect(range).toMatchObject({ hasUsage: false, hasAgents: false, together: null });
+  });
+  it('never describes a budget as a percentage of nothing', () => {
+    for (const amount of [0, 10000])
+      expect(bufferLabel({ amount, forecast: 0 })).not.toMatch(/NaN|Infinity|%/);
+  });
+  it('has nothing left once every remaining month is $0', () => {
+    expect(hasSpendLeft({ estimate: 5000, spent: 5000 })).toBe(false);
+    expect(hasSpendLeft({ estimate: 5000.6, spent: 5000 })).toBe(true);
+  });
+});
+
+describe('what an assumed range is about', () => {
+  const weights = periodWeights(firstQuarter);
+  const rangeOf = (plan) =>
+    forecastRange(NEW_CUSTOMER, forecast(NEW_CUSTOMER, plan), weights, plan);
+  const agent = STARTER_AGENTS[0];
+  it('names only people without agents, only agents without people, and both with both', () => {
+    const mixed = addAgentOfType(NEW_CUSTOMER, small, { type: agent.name, start: 0 });
+    expect(rangeOf(small)).toMatchObject({ hasUsage: true, hasAgents: false });
+    expect(rangeOf(mixed)).toMatchObject({ hasUsage: true, hasAgents: true });
+    expect(rangeOf({ ...mixed, newGroups: {} })).toMatchObject({
+      hasUsage: false,
+      hasAgents: true,
+    });
   });
 });

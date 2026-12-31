@@ -72,6 +72,19 @@ export function chartData({ company, period, result, usual = result, range = nul
   };
 }
 
+/**
+ * The parts of one month's bar. If planned changes only add spend, they're their own part on top of what was there. If
+ * they take any away, the bar shows what's left of agents and people, and `was` is the total before them.
+ */
+export function barParts({ total, agents, usual }) {
+  const people = total - agents;
+  if (!usual) return { agents, people, coming: 0, was: null };
+  const before = { agents: usual.agents, people: usual.total - usual.agents };
+  if (agents < before.agents - 0.5 || people < before.people - 0.5)
+    return { agents, people, coming: 0, was: usual.total };
+  return { ...before, coming: total - usual.total, was: null };
+}
+
 /** Labels every month, or fewer when there are many. The year appears when it first applies. */
 export function ticksFor(points) {
   const every = Math.ceil(points.length / 9);

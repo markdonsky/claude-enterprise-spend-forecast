@@ -47,6 +47,7 @@ export function usingMore(company, plan, weights, estimate) {
       const after = totalFor(forecast(company, plan).total, weights);
       return { name, kind, over: after / estimate - 1, before: estimate, after };
     })
+    .filter(({ before, after }) => after - before >= 0.5) // not a group or agent that has stopped
     .sort((a, b) => b.over - a.over)
     .slice(0, MOST_BARS);
 }
@@ -76,6 +77,9 @@ export function allOverPlan(company, plan, weights) {
       all = setNewAgent(all, name, { tasks: plan.agents[name].tasks * (1 + AGENT_MISS) });
   return totalFor(forecast(company, all).total, weights);
 }
+
+/** Whether there's any spend left to go over: not if the forecast is $0, or everything left in it is. */
+export const hasSpendLeft = ({ estimate, spent }) => estimate - spent >= 0.5;
 
 /**
  * How far spend can go over the forecast before it goes over the budget. Months that are complete can't change,

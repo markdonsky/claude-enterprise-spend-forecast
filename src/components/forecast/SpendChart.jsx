@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CHART_COLORS as COLORS, chartData, ticksFor } from '../../lib/chart.js';
+import { CHART_COLORS as COLORS, barParts, chartData, ticksFor } from '../../lib/chart.js';
 import {
   axisDollars,
   dollarLabels,
@@ -37,7 +37,8 @@ export default function SpendChart({ company, period, result, usual, range, budg
   const hasValues = points.length <= 12;
   const ahead = points.filter(({ isActual }) => !isActual).map(({ total }) => total);
   const label = dollarLabels(ahead.length ? ahead : [0]);
-  const isComing = points.some((point) => point.usual);
+  const isComing = points.some((point) => barParts(point).coming > 0);
+  const isLower = points.some((point) => barParts(point).was > point.total + 0.5);
   const shown = hovered != null && points[hovered];
 
   return (
@@ -51,6 +52,7 @@ export default function SpendChart({ company, period, result, usual, range, budg
             <span>Solid bars are actual spend. Lighter bars are forecast.</span>
           )}
           {isComing && <LegendItem kind="coming-bar">Planned changes</LegendItem>}
+          {isLower && <span>Dashed lines show spend before planned changes.</span>}
           {showBudget && <LegendItem kind="buffer-bar">Buffer</LegendItem>}
           {points.some(({ isOver }) => isOver) && <LegendItem kind="budget">Budget</LegendItem>}
           {!isFinished && (
@@ -130,12 +132,19 @@ export default function SpendChart({ company, period, result, usual, range, budg
         </div>
       </div>
       <AxisLabels ticks={ticksFor(points)} />
-      {range?.isUntested && (
+      {range?.isUntested && (range.hasUsage || range.hasAgents) && (
         <p className="chart-note">
-          An assumed range: usage per person could be 25% higher or lower
-          {range.together
-            ? ', and each agent’s cost 45% higher or lower. If both ran high at once, spend could go above it.'
-            : '.'}
+          An assumed range:{' '}
+          {[
+            range.hasUsage && 'usage per person could be 25% higher or lower',
+            range.hasAgents &&
+              `each agent’s cost ${range.hasUsage ? '' : 'could be '}45% higher or lower`,
+          ]
+            .filter(Boolean)
+            .join(', and ')}
+          .
+          {range.together &&
+            ` If ${range.hasUsage ? 'both' : 'they all'} ran high at once, spend could go above it.`}
         </p>
       )}
       {upward && !isFinished && (
@@ -149,13 +158,9 @@ export default function SpendChart({ company, period, result, usual, range, budg
 
 /** One month: agents at the bottom, then people, then any buffer. Forecast months are lighter. */
 function Bar({ point, left, width, y, upward, label, hasValue, rangeLabel }) {
-  const { total, budget, range, isActual, usual } = point;
-  // What's coming up is its own part of the bar. If it lowers spend, a dashed line shows the usual amount.
-  const coming = usual ? total - usual.total : 0;
-  const share = coming < 0 ? total / usual.total : 1;
-  const before = usual ?? point;
-  const agents = before.agents * share;
-  const people = (before.total - before.agents) * share;
+  const { total, budget, range, isActual } = point;
+  // Changes that add spend are their own part of the bar. If they lower it, a dashed line shows the amount before.
+  const { agents, people, coming, was } = barParts(point);
   const buffer = Math.max(0, (budget ?? 0) - total);
   const { isOver } = point;
   const from = range && (upward ? total : range[0]);
@@ -178,10 +183,10 @@ function Bar({ point, left, width, y, upward, label, hasValue, rangeLabel }) {
           {label(total)}
         </span>
       )}
-      {coming < 0 && (
+      {was > total + 0.5 && (
         <span
           className="usual-mark"
-          style={{ left: `${left}%`, width: `${width}%`, bottom: height(usual.total) }}
+          style={{ left: `${left}%`, width: `${width}%`, bottom: height(was) }}
         />
       )}
       {isOver && (
@@ -218,14 +223,16 @@ function Bar({ point, left, width, y, upward, label, hasValue, rangeLabel }) {
  */
 function Tooltip({ point, left, upward, why }) {
   const estimate = (value, way) => shortDollars(roundEstimate(value, way));
-  const before = point.usual ?? point;
-  const [total, usual, agents] = [point.total, before.total, before.agents].map(Math.round);
+  const { coming, was, ...bar } = barParts(point);
+  const [total, agents] = [point.total, bar.agents].map(Math.round);
+  const shown = Math.round(bar.agents + bar.people);
   const parts = [
     ['Agents', dollars(agents)],
-    ['People', dollars(usual - agents)],
-    ...(point.usual ? [['Planned changes', signedDollars(total - usual)]] : []),
+    ['People', dollars(shown - agents)],
+    ...(coming ? [['Planned changes', signedDollars(total - shown)]] : []),
   ];
   const others = [];
+  if (was != null) others.push(['Before planned changes', dollars(was)]);
   if (point.budget) others.push(['Budget', dollars(point.budget)]);
   if (point.range)
     others.push(

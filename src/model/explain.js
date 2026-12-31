@@ -281,6 +281,28 @@ export const newModelParts = ({ addedModel }) => ({
   note: 'A cost from a different model was typically 45% off in a check of published coding tasks. Only months that haven’t ended count.',
 });
 
+/** The part of a buffer for agents with no history to test. */
+export const setAsideParts = ({ addedNew, addedModel }) =>
+  sumOf(
+    [
+      { label: `New agents, ${sharePercent(AGENT_MISS)} of their cost`, value: addedNew },
+      { label: `Agents on a new model, ${sharePercent(NEW_MODEL_MISS)}`, value: addedModel },
+    ],
+    'How far off these costs could be. Only months that haven’t ended count.',
+  );
+
+/** How far spend could go over the forecast for the months left, as a share. */
+export const roomParts = ({ estimate, spent, added }, amount, result) => ({
+  lines: [
+    line('Budget', amount),
+    ...(spent ? [line('Actual spend so far', -spent)] : []),
+    ...(added >= 0.5 ? [line('For agents with no history', -added)] : []),
+    line(spent ? 'Forecast for the months left' : 'Forecast', estimate - spent),
+  ],
+  label: 'What’s left, over the forecast',
+  result,
+});
+
 /** Spend if people's usage and every agent all ran high at once, which the range doesn't cover. */
 export const togetherParts = ({ estimate, together }) => ({
   lines: [

@@ -133,7 +133,19 @@ function untestedRange(result, inPeriod, estimate) {
   // With only one kind of cost, running high at once is the range's own high end, so there's nothing to add.
   const isMixed = estimate + people + agents > high + 1;
   const together = isMixed ? { people, agents, high: estimate + people + agents } : null;
-  return { tests: [], isUntested: true, estimate, spent: 0, added: 0, low, high, months, together };
+  return {
+    tests: [],
+    isUntested: true,
+    estimate,
+    spent: 0,
+    added: 0,
+    low,
+    high,
+    months,
+    together,
+    hasUsage: people >= 0.5,
+    hasAgents: agents >= 0.5,
+  };
 }
 
 /** Three figures, rounded up, so a budget still covers what it says it does. */

@@ -302,9 +302,14 @@ function Buffer({ budget, range, onChoose, onAmount }) {
       Math.abs(choice.amount - amount) < Math.abs(choices[best].amount - amount) ? i : best,
     0,
   );
-  const share = Math.round((amount / forecast - 1) * 100);
-  const text =
-    share < 0
+  // With no forecast, there's nothing for the budget to be a percentage of.
+  const isZero = forecast < 0.5;
+  const share = isZero ? 0 : Math.round((amount / forecast - 1) * 100);
+  const text = isZero
+    ? amount < 0.5
+      ? 'No spend is forecast, so there’s no budget yet.'
+      : 'No spend is forecast, so all of this is set aside in case plans change.'
+    : share < 0
       ? `This budget is ${count(-share)}% less than the forecast.`
       : share === 0
         ? 'With no buffer, any extra spend goes over budget.'
@@ -366,6 +371,7 @@ function Buffer({ budget, range, onChoose, onAmount }) {
         )}
         {after}{' '}
         {isRecommended &&
+          !isZero &&
           range.isUntested &&
           'The high estimate is recommended until there’s usage of your own.'}
         {range.tests.length > 0 && most > 0 && (
