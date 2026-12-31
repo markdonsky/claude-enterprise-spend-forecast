@@ -257,9 +257,28 @@ export const isSpendGoal = (words) => {
 
 // What the page's own reader can't express. It says so, rather than adding something that isn't what was said.
 const BEYOND = [
+  // "Do this in March" is an instruction, not a question, so "do" only counts with a question mark.
   [
-    /^(is|are|can|could|should|would|will|how|what|which|when|why|does|do)\b|\?$/,
+    /^(is|are|should|will|how|what|which|when|why)\b|\?$/,
     'This is a question. Describe a change instead, such as “10 people join Sales in May.”',
+  ],
+  // Parts that point back at another part can't be read on their own.
+  [
+    /^(?=.*\b(fable|opus|sonnet|haiku)\b).*(\b(those|these|the new) ones\b|\bnew (people|hires|ones|[a-z]+s) (only )?use\b)/,
+    'A model can only be set for a whole group, not for some of its people. To give new people their own model, add them as a new group first, then set its model.',
+  ],
+  [
+    /\bsplit (between|across|over)\b|\bhalf in\b|\bhalf (of them|each month)\b/,
+    'Enter the number for each month, such as “5 people join Engineering in February, and 5 join in March.”',
+  ],
+  [
+    /^(do|make|repeat) (this|that|it|the same)\b|\b(those|these) ones\b/,
+    'This refers to another part of the sentence. Describe it as a change of its own, such as “5 people join Engineering in March.”',
+  ],
+  // "Double the engineers" could mean people or usage, so it asks instead of guessing.
+  [
+    /^(double|triple|halve|quadruple) the (?!usage\b)[a-z]+(?! (usage|use)\b)/,
+    'Say whether the number of people or their usage changes, such as “10 people join Engineering in February” or “Engineering’s usage doubles in February.”',
   ],
   [
     /\b(any ?time|sometime|either)\b/,

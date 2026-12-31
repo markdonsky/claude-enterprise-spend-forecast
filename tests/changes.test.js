@@ -274,3 +274,48 @@ describe('short group names', () => {
     ]);
   });
 });
+
+describe('sentences it can’t read say why, and what to try', () => {
+  const sample = companyFor('february');
+  const plan = { ...STARTING_PLAN, span: [0, 5] };
+  const problem = (text) => readChanges(text, sample, plan).problem;
+  it('doesn’t call an instruction a question', () => {
+    expect(
+      problem(
+        'double the engineers but make those ones only use opus and do this in feb and march, split between the two',
+      ),
+    ).not.toMatch(/question/);
+    expect(problem('does Sales grow?')).toMatch(/question/);
+  });
+  it('gives one short message when nothing can be read, and keeps the model limit', () => {
+    const text = problem(
+      'double the engineers but make those ones only use opus and do this in feb and march, split between the two',
+    );
+    expect(text).toMatch(/^This couldn’t be read/);
+    expect(text).toMatch(/A model can only be set for a whole group/);
+  });
+  it('asks whether “double the engineers” means people or usage', () => {
+    expect(problem('double the engineers')).toMatch(/number of people or their usage/);
+    expect(readChanges('Engineering doubles in May', sample, plan).items[0].times).toBe(2);
+  });
+  it('names each part it skipped once for each reason', () => {
+    expect(problem('add 10 engineers, half in february and half in march')).toMatch(
+      /^“half in february” and “half in march” aren’t included\./,
+    );
+  });
+  it('reads a polite request, and the example it suggests', () => {
+    expect(
+      readChanges('can you add 10 people to Engineering in May, please', sample, plan).items[0].add,
+    ).toBe(10);
+    const { items, problem: none } = readChanges(
+      '5 people join Engineering in February, and 5 join in March',
+      sample,
+      plan,
+    );
+    expect(none).toBeNull();
+    expect(items.map(({ add, from }) => [add, from])).toEqual([
+      [5, 1],
+      [5, 2],
+    ]);
+  });
+});

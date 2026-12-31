@@ -345,6 +345,37 @@ function readPart(text, company, plan) {
 }
 const hasMonth = (words, plan) => readMonths(words, plan, true)[0].from != null;
 
+/** When none of a long sentence can be read: one short message, rather than a reason for every part. */
+function nothingRead(problems) {
+  const model = problems.find(({ problem }) => problem.startsWith('A model can only be set'));
+  return [
+    'This couldn’t be read. Describe one change at a time, such as “5 people join Engineering in February, and 5 join in March.”',
+    model?.problem,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/**
+ * What couldn't be read, once for each reason: “half in February” and “half in March” aren’t included. Enter...
+ */
+function notIncluded(problems, isPart) {
+  if (!isPart) return problems.map(({ problem }) => problem).join(' ');
+  const reasons = [...new Set(problems.map(({ problem }) => problem))];
+  return reasons
+    .map((reason) => {
+      const quoted = problems
+        .filter(({ problem }) => problem === reason)
+        .map(({ part }) => `“${part.replace(/[.]+$/, '')}”`);
+      const names =
+        quoted.length > 2
+          ? `${quoted.slice(0, -1).join(', ')}, and ${quoted.at(-1)}`
+          : quoted.join(' and ');
+      return `${names} ${quoted.length > 1 ? 'aren’t' : 'isn’t'} included. ${reason}`;
+    })
+    .join(' ');
+}
+
 /**
  * { items, problem }. A part without a name uses the one before it, as in "Finance doubles in March and halves
  * in June". A part without a month uses the one after it, as in "Sales doubles and Finance triples in May".
@@ -354,6 +385,9 @@ export function readChanges(text, company, plan) {
   const groups = groupNames(company, plan).join('|');
   const said = text
     .trim()
+    // "Can you add 10 people to Sales in May, please" is a request, not a question.
+    .replace(/^(please|can you|could you|would you)\s+/i, '')
+    .replace(/,?\s+please[.!]?$/i, '')
     .replace(/\b(\d[\d,]*) (joins?|leaves?)\b/gi, '$1 people $2')
     .replace(new RegExp(`\\b(\\d[\\d,]*) in (${groups})\\b`, 'gi'), '$1 people join $2')
     .replace(
@@ -421,15 +455,11 @@ export function readChanges(text, company, plan) {
       ...item,
       text: items.length === 1 && !problems.length ? text : item.text,
     })),
-    problem: problems.length
-      ? problems
-          .map(({ part, problem }) =>
-            parts.length > 1
-              ? `“${part.replace(/[.]+$/, '')}” isn’t included. ${problem}`
-              : problem,
-          )
-          .join(' ')
-      : null,
+    problem: !problems.length
+      ? null
+      : !items.length && problems.length > 2
+        ? nothingRead(problems)
+        : notIncluded(problems, parts.length > 1),
   };
 }
 
