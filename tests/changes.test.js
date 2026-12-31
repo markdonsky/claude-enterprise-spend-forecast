@@ -287,16 +287,22 @@ describe('sentences it can’t read say why, and what to try', () => {
     ).not.toMatch(/question/);
     expect(problem('does Sales grow?')).toMatch(/question/);
   });
-  it('gives one short message when nothing can be read, and keeps the model limit', () => {
-    const text = problem(
-      'double the engineers but make those ones only use opus and do this in feb and march, split between the two',
+  it('gives one short message when nothing can be read', () => {
+    expect(problem('make those ones only use opus, do this in feb, split between the two')).toMatch(
+      /^This couldn’t be read.*A model can only be set for a whole group/,
     );
-    expect(text).toMatch(/^This couldn’t be read/);
-    expect(text).toMatch(/A model can only be set for a whole group/);
   });
-  it('asks whether “double the engineers” means people or usage', () => {
-    expect(problem('double the engineers')).toMatch(/number of people or their usage/);
-    expect(readChanges('Engineering doubles in May', sample, plan).items[0].times).toBe(2);
+  it('asks whether “double the engineers” means more people or more usage', () => {
+    const { question } = readChanges('double the engineers in May', sample, plan);
+    expect(question.question).toMatch(/more people in Engineering, or more usage/);
+    expect(question.choices.map(({ items }) => items[0].add ?? `×${items[0].times}`)).toEqual([
+      expect.any(Number),
+      '×2',
+    ]);
+    expect(readChanges('Engineering doubles in May', sample, plan).question).toBeNull();
+    expect(
+      readChanges('double engineering headcount in May', sample, plan).items[0].add,
+    ).toBeGreaterThan(0);
   });
   it('names each part it skipped once for each reason', () => {
     expect(problem('add 10 engineers, half in february and half in march')).toMatch(

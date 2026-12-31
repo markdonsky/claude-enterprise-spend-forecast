@@ -290,7 +290,7 @@ h2 .muted {
 }
 .buffer-bars {
   --names: 128px;
-  --values: 56px; /* the percentages, and room for the budget's label */
+  --values: 96px; /* the percentages, and room for the budget's label */
   position: relative;
   margin: 16px 0 14px;
 }
@@ -483,4 +483,11 @@ h2 .muted {
   justify-content: space-between;
   margin-right: 68px;
   padding: 10px 10px 0;
+}
+
+/* The percentages have their own heading, on its own line, so they don't read as part of the budget. */
+.buffer-values-head {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
 }

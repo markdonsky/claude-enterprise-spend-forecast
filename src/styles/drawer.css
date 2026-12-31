@@ -588,3 +588,24 @@
   padding-left: 10px;
   font-size: 13px;
 }
+
+/* One quick question when a description could mean two things, or leaves a piece out. */
+.coming-question {
+  margin: 4px 0 14px;
+}
+.coming-question > p:not(.coming-note) {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+.coming-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.said s {
+  opacity: 0.6;
+}
+.said small {
+  display: block;
+  margin-top: 2px;
+}

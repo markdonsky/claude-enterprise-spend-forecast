@@ -18,8 +18,10 @@ Then select **New to Claude** at the top to see how a company with no usage gets
 ## What’s real, and what isn’t
 
 - **Real:** the math, Anthropic’s model prices, and the $20 seat fee.
-- **Made up:** the companies, their usage, and most agent costs, because no published averages exist.
-- **Not connected:** approvals and spend limits stay in the prototype. Nothing changes in Claude.
+- **Sample data:** the companies and their usage history. Most agent costs are made up too, because no published averages exist.
+- **Simulated:** budget approvals and spend limits stay in the prototype. Nothing changes in Claude.
+- **New to Claude:** a company with no usage history starts from published estimates, and from placeholders labeled as such where none exist. Its forecast ranges are wider to match.
+- **In production,** forecasts would be calibrated against each customer’s actual usage, more closely with each month of data.
 
 [METHOD.md](METHOD.md) explains the math and its sources.
 
@@ -36,19 +38,21 @@ npm start
 
 ## What I’d build next
 
-Once finance trusts the forecast, the next steps are:
+Within the six-month roadmap:
 
-1. **Measure ROI.** Show what Claude produces for each group of people, and for each agent, next to what it costs.
-2. **Optimize cost.** Compare outcomes across models, to find where a cheaper model gives the same results. The goal is better ROI, not just lower spend: savings can pay for more use where Claude does the most good.
-3. **Roll up forecasts.** In a large company, let each group make its own forecast, then combine them into one forecast and budget for the whole organization. Each group still owns and updates its part, and the total updates with it.
+1. **Prove it on real spend.** Have customers forecast a quarter that has already ended, using only data available before it began. The goal is a forecast within 15% of actual spend that also beats the customer’s existing method.
+2. **Roll up forecasts.** In a large company, let each group make its own forecast, then combine them into one forecast and budget for the whole organization. Each group still owns and updates its part, and the total updates with it.
+
+After six months, the next steps are measuring ROI and helping customers optimize their AI spend:
+
+3. **Measure ROI.** Show what Claude produces for each group of people, and for each agent, next to what it costs.
+4. **Optimize cost.** Compare outcomes across models, to find where a cheaper model gives the same results. The goal is better ROI, not just lower spend: savings can pay for more use where Claude does the most good.
 
 ## If I had more time
 
-1. **Prove it on real spend.** Forecast a quarter that has already ended, and aim to land within 15%.
-2. **Validate the workflow.** Test the full path with rollout leaders and finance leads: forecast, budget, finance approval, then spend limits.
-3. **Connect to Claude’s spend limits.** Send approved budgets to the spend limits Claude already has, with an admin approving every change.
-4. **Use real agent costs.** Replace the made-up agent costs with ones based on real usage.
-5. **Start from real usage.** Load a company’s own usage history, in place of the sample data.
-6. **Catch agent cost changes early.** Flag an agent when its cost or workload jumps, before it uses up the budget.
+1. **Validate the workflow.** Test the full path with rollout leaders and finance leads: forecast, budget, finance approval, then spend limits.
+2. **Use real agent costs.** Replace the made-up agent costs with ones based on real usage.
+3. **Test describing a change more thoroughly.** Today it’s tested on 4,500 generated questions and 101 sentences I generated with Claude, using the page’s own reader. I’d test it with sentences from real rollout leaders and finance leads, and test how Claude reads them, which isn’t tested yet.
+4. **Integrate with Claude’s spend limits.** Send approved budgets to the spend limits Claude already has, with an admin approving every change.
 
 I built this with Claude, first in the Claude app and then in Claude Code. It’s a prototype, not an Anthropic product.

@@ -4,6 +4,7 @@ import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
 import { count, missPercent } from '../../lib/format.js';
 import { pastOverages, roomIn, usingMore } from '../../model/bufferCheck.js';
+import { budgetChoices } from '../../model/range.js';
 
 const LENGTHS = [
   'one',
@@ -50,6 +51,11 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
       </p>
     );
   const room = roomIn(range, amount);
+  // The largest budget the slider offers, so the chart's scale stays the same as someone moves it.
+  const most = Math.max(
+    room,
+    ...budgetChoices(range).map((choice) => roomIn(range, choice.amount)),
+  );
   const covered = bars.filter(({ over }) => over <= room + 1e-6).length;
   return (
     <CopyChart name="forecast accuracy" className="on-section">
@@ -64,7 +70,7 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
             ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one. Bars past the dashed line ran over a budget this size.`
             : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
         </p>
-        <Bars {...{ bars, room, isPast }} />
+        <Bars {...{ bars, room, isPast }} most={most} />
         <p aria-live="polite">
           {isPast ? (
             <PastResult bars={bars} room={room} covered={covered} />
@@ -130,20 +136,26 @@ function UsingMoreResult({ bars, room }) {
  * Names on the left and bars on the right, so a long name always has room. Bars start at zero, and each forecast is
  * the same length, so one line can show the budget for all of them.
  */
-function Bars({ bars, room, isPast }) {
+function Bars({ bars, room, most, isPast }) {
   const budget = 1 + room;
   const longest = Math.max(1, ...bars.map(({ over }) => 1 + over));
-  // A very large buffer goes to the edge, so the bars stay readable.
-  const top = Math.max(longest, Math.min(budget, longest * 1.5)) * 1.02;
+  // The scale doesn't depend on the budget chosen, so the bars stay still and only the budget line moves.
+  // It fits the largest budget the slider offers, unless that would make the bars too small to read.
+  const top = Math.max(longest, Math.min(1 + most, longest * 1.5)) * 1.02;
   const width = (value) => `${Math.min(1, Math.max(0, value) / top) * 100}%`;
+  const isPastEdge = budget > top;
   return (
     <div className="buffer-bars">
+      <div className="buffer-values-head" aria-hidden="true">
+        Over forecast
+      </div>
       <div className="buffer-key" aria-hidden="true">
         <span style={{ left: width(1) }} className={budget < 1 ? '' : 'to-left'}>
           Forecast
         </span>
-        <span style={{ left: width(budget) }} className={budget < 1 ? 'to-left' : ''}>
-          Budget
+        <span style={{ left: width(budget) }} className={budget < 1 || isPastEdge ? 'to-left' : ''}>
+          Budget{room >= 0.005 && ` ${signed(room)}`}
+          {isPastEdge && ' →'}
         </span>
       </div>
       <ul>

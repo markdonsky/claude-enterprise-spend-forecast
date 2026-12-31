@@ -2,6 +2,8 @@
 
 This covers the math, the sources, and the tests behind the prototype. To run it, see the [README](README.md).
 
+Everything here describes what the prototype calculates today, except the last section, [What production would add](#what-production-would-add).
+
 ## Your own usage
 
 | Part              | How it’s calculated                                                                                                     |
@@ -13,6 +15,7 @@ This covers the math, the sources, and the tests behind the prototype. To run it
 
 - **Seats** are shown by month, so they’re easy to add to usage. Anthropic [bills them for the year upfront](https://support.claude.com/en/articles/11526368-how-am-i-billed-for-my-enterprise-plan), so each month’s amount is a share of that bill, not an invoice.
 - **Trends** use the last six months. A trend adds about the same amount each month, so the percentage falls the further ahead you look. The page shows the average from the latest actual month to the forecast’s last one, so a longer forecast shows a lower rate. You can enter your own rate instead, up to 1,000% per month. It applies to every agent, so it can add up differently from the trend, where an agent at its maximum has stopped growing.
+- **Agent forecasts** come from each agent’s history: the trend in how much work it does, × its average cost for each run. They don’t predict what makes one run cost more than another.
 - **A sudden jump** is pointed out when an agent’s work at least doubles in the latest month. The forecast still assumes it will last, because the page can’t know whether it will.
 - **A new agent** ramps up to its typical usage, then stays there unless you enter how much it will grow. That starts at 0%, because it has no history.
 - **The number of people is never predicted.** It stays the same unless you change it.
@@ -27,7 +30,7 @@ This covers the math, the sources, and the tests behind the prototype. To run it
 
 ## How sure it is
 
-To see how far off a forecast can be, the page forecasts past periods using only the months before each one, then compares that with what was really spent.
+To see how far off a forecast can be, the page forecasts past periods using usage from the months before each one, then compares that with what was really spent.
 
 The sample’s usage data runs from January 2026 to January 2027. A forecast needs at least three months of data to start from, so the first period it can check is June to August 2026, forecast from January to March. The last is November 2026 to January 2027, which ends with the latest month of data. That leaves six periods. The table shows how far actual spend was over each forecast:
 
@@ -42,6 +45,10 @@ The sample’s usage data runs from January 2026 to January 2027. A forecast nee
 | **Spend within 15% of the forecast** | **3 of 6**                              | **6 of 6**                         |
 
 The sample’s next quarter is two months ahead, so its buffer comes from the first column. The data is made up, so this shows that the check works, not how accurate a real forecast would be.
+
+**What this test measures.** Each past forecast uses the number of people each group really had in the months being tested (`forecastFromPast()` in [src/model/actuals.js](src/model/actuals.js)). Claude Ship’s limit, which depends on how many people are in Engineering, uses that number too. So the test measures how well usage is forecast when the number of people is known. It isn’t a fully prospective test of a budget, which would also be off by however much the hiring plan was wrong.
+
+A stricter test would use only what was known on the date of the original forecast: usage data, deployment plans, and assumptions. That’s the test proposed in the two-pager’s validation plan, and it isn’t built yet.
 
 To check that an average is a fair way to forecast agents, I looked at the published cost of 5,700 coding tasks from [SWE-bench](https://github.com/SWE-bench/experiments), across nine Claude models. A benchmark from the same agent and model was typically off by 11%. One from a different or older model was off by 45%, but 20 of a team’s own tasks brought that down to 13%. These are coding tasks only, so other agents could vary more.
 
@@ -85,3 +92,12 @@ Claude counts an agent’s sessions, but not what each one was for. In the produ
 The questions come from published advice and my own judgment, not from customers. They show that the math is right, and where the gaps are. They don’t show how close a forecast would be to a real organization’s spend.
 
 When the page is open in Claude, Claude reads what you describe. The page checks the answer against its own list of groups, agents, and months, and does all the math.
+
+## What production would add
+
+These are proposed, not built:
+
+- **Validated benchmarks.** Replace the published estimates and placeholders for new organizations with usage benchmarks for people and agents, validated against real deployments.
+- **Calibration against actual usage.** Start a new organization from benchmarks, then adjust its forecast and narrow its range as each month of its own usage comes in.
+- **Agent changes, caught early.** Detect when an agent’s workload or cost for each run changes, and update its forecast before it uses up the budget.
+- **A strict backtest.** Test forecasts using only the usage data, deployment plans, and assumptions available on the original forecast date, as described above.

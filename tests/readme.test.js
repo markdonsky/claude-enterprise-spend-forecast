@@ -36,3 +36,8 @@ describe('the README in the About dialog', () => {
     ]);
   });
 });
+
+it('keeps the numbering of a list that continues an earlier one', () => {
+  const lists = sections['What I’d build next'].filter(({ type }) => type === 'ol');
+  expect(lists.map(({ start }) => start)).toEqual([1, 3]);
+});

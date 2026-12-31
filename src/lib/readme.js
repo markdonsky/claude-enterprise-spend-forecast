@@ -28,7 +28,13 @@ export function readmeSections(markdown) {
     if (!line.trim()) blocks.push(null);
     else if (item && last?.type === type) last.items.push(item[2]);
     else if (!item && last?.type === 'p') last.items[0] += ` ${line.trim()}`;
-    else blocks.push({ type, items: [item ? item[2] : line.trim()] });
+    else
+      blocks.push({
+        type,
+        items: [item ? item[2] : line.trim()],
+        // A numbered list can pick up where an earlier one stopped, such as at 3.
+        ...(type === 'ol' && { start: parseInt(item[1], 10) }),
+      });
   }
   const titles = Object.keys(sections);
   for (const title of titles) sections[title] = sections[title].filter(Boolean);

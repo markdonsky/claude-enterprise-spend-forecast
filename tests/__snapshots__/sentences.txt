@@ -1,0 +1,366 @@
+10 people join Sales in May
+  added: Sales: 10 people added, May to June 2027
+
+Sales grows by 10 in May
+  added: (needs an answer)
+  asks: Does Sales grow by 10 people, or by 10%? [10 people join] [10% more usage]
+
+hire 25 engineers in Q2
+  added: Engineering: 25 people added, April to June 2027
+
+we're hiring 25 engineers next quarter
+  added: (needs an answer)
+  asks: Which month does this start? [April] [May] [June]
+
+add 5 devs every month
+  added: nothing
+  says: Adding people every month can’t be described here. Describe each month, such as “5 people join Engineering in April, 5 join in May,” or select People in the forecast.
+
+Engineering doubles
+  added: (needs an answer)
+  asks: Which month is this for? [Every month] [April] [May] [June]
+
+Engineering doubles in May
+  added: Engineering: usage up 100%, May 2027
+
+double engineering headcount in May
+  added: Engineering: 300 people added, May to June 2027
+
+double the engineers
+  added: (needs an answer)
+  asks: Did you mean more people in Engineering, or more usage? [300 more people] [100% more usage]
+
+engineering usage doubles in may
+  added: Engineering: usage up 100%, May 2027
+
+usage goes up 20%
+  added: (needs an answer)
+  asks: Which month is this for? [Every month] [April] [May] [June]
+
+everyone uses Claude twice as much starting June
+  added: All usage: usage up 100%, June 2027
+
+Sales usage drops by half in June
+  added: Sales: usage down 50%, June 2027
+
+Finance stops using Claude in May
+  added: Finance: no usage, May to June 2027
+
+30 people leave Support in April
+  added: Customer Support: 30 people removed, April to June 2027
+
+we lay off 10% of staff in May
+  added: nothing
+  says: This changes part of a group. Enter the average change for the whole group.
+
+Marketing moves to Haiku in May
+  added: Marketing: all usage on Haiku, May to June 2027
+
+move engineering to opus
+  added: Engineering: all usage on Opus, April to June 2027
+
+Engineering switches half its usage to Sonnet
+  added: Engineering: 6% Fable, 28% Opus, 64% Sonnet, 2% Haiku, April to June 2027
+
+all agents move to Haiku
+  added: nothing
+  says: Name one agent at a time, such as “Issue resolution moves to Haiku in May.”
+
+Issue resolution doubles in November for Black Friday
+  added: nothing
+  says: November 2027 is after this forecast ends. It covers April to June 2027, so “Issue resolution doubles in November for Black Friday” isn’t included.
+
+Issue resolution costs $1.10 per issue
+  added: Issue resolution: $1.10 per issue, April to June 2027
+
+support tickets triple in December
+  added: nothing
+  says: December 2027 is after this forecast ends. It covers April to June 2027, so “support tickets triple in December” isn’t included.
+
+add a code review agent in May
+  added: Code review starts in May 2027: 1,000 runs per month
+
+new agent for customer outreach, 5,000 emails a month, starting April
+  added: Customer outreach starts in April 2027: 5,000 customers per month
+
+launch a sales research agent that does 2000 accounts per month from June
+  added: Sales research starts in June 2027: 2,000 runs per month
+
+we might add 20 people in May
+  added: nothing
+  says: This might not happen. Add it as if it will, or create a second forecast.
+
+maybe double sales
+  added: nothing
+  says: This might not happen. Add it as if it will, or create a second forecast.
+
+hire some engineers in May
+  added: nothing
+  says: Say how many people, such as “10 engineers join in May.”
+
+hire a few people
+  added: nothing
+  says: Say how many people, such as “10 engineers join in May.”
+
+hire 10 people
+  added: (needs an answer)
+  asks: Which group are these 10 people joining? [Engineering] [Sales] [Customer Support] [Operations] [Marketing] [Finance]
+
+10 people join in May
+  added: (needs an answer)
+  asks: Which group are these 10 people joining? [Engineering] [Sales] [Customer Support] [Operations] [Marketing] [Finance]
+
+add 10 people to a new team called Data Science in May
+  added: Data Science starts in May 2027: 10 people
+
+create a Legal group with 15 people in April
+  added: Legal starts in April 2027: 15 people
+
+Legal joins with 15 people in April
+  added: (needs an answer)
+  asks: This forecast doesn’t have a Legal group. Where should these 15 people go? [Engineering] [Sales] [Customer Support] [Operations] [Marketing] [Finance] [New group: Legal]
+
+15 lawyers start in April
+  added: nothing
+  says: This forecast doesn’t have a Legal group. Its groups are Engineering, Sales, Customer Support, Operations, Marketing, and Finance. Say what changes, by how much, and when.
+
+Sales doubles and Finance triples in May
+  added: Sales: usage up 100%, May 2027 | Finance: usage up 200%, May 2027
+
+Sales doubles in May and halves in June
+  added: Sales: usage up 100%, May 2027 | Sales: usage down 50%, June 2027
+
+33 people join Engineering in April, 61 join Finance
+  added: Engineering: 33 people added, April to June 2027 | Finance: 61 people added, April to June 2027
+
+10 engineers join in April and move to Opus
+  added: Engineering: 10 people added, April to June 2027 | Engineering: all usage on Opus, April to June 2027
+
+engineering grows 20% in May
+  added: Engineering: usage up 20%, May 2027
+
+engineering grows by 20% each month
+  added: nothing
+  says: This is monthly growth. To set it, select Usage or Active agents in the forecast.
+
+grow sales 5% a month
+  added: nothing
+  says: This is monthly growth. To set it, select Usage or Active agents in the forecast.
+
+increase usage by $10,000 in May
+  added: nothing
+  says: This can’t build a forecast to meet a spend target. To cap spend, set the amount on the Budget tab. To lower the forecast, plan less usage or a different model.
+
+spend $50k more in May
+  added: nothing
+  says: A dollar amount can’t be added on its own. Describe what changes instead, such as “10 people join Sales in May.”
+
+keep spend under $300k a month
+  added: nothing
+  says: This can’t build a forecast to meet a spend target. To cap spend, set the amount on the Budget tab. To lower the forecast, plan less usage or a different model.
+
+cut the forecast by 10%
+  added: nothing
+  says: This changes the total, not what causes it. Say what changes, such as “Marketing moves to Haiku in May.”
+
+reduce costs by switching to Haiku
+  added: nothing
+  says: This changes the total, not what causes it. Say what changes, such as “Marketing moves to Haiku in May.”
+
+make it cheaper
+  added: nothing
+  says: Say what changes to lower the forecast, such as “Marketing moves to Haiku in May.”
+
+what happens if we double sales?
+  added: nothing
+  says: This is a question. Describe a change instead, such as “10 people join Sales in May.”
+
+how much would 10 more engineers cost
+  added: nothing
+  says: This is a question. Describe a change instead, such as “10 people join Sales in May.”
+
+can you add 10 people to Engineering in May, please
+  added: Engineering: 10 people added, May to June 2027
+
+please add 10 people to Sales
+  added: (needs an answer)
+  asks: Which month does this start? [April] [May] [June]
+
+add ten people to sales in may
+  added: Sales: 10 people added, May to June 2027
+
+add 1,000 people to Sales in May
+  added: Sales: 1,000 people added, May to June 2027
+
+add -5 people to Sales
+  added: (needs an answer)
+  asks: Which month does this start? [April] [May] [June]
+
+add 0 people to Sales
+  added: nothing
+  says: Enter a number of people above zero.
+
+add 3.5 people to Sales in May
+  added: nothing
+  says: Enter a whole number of people, such as “4 people join Sales in May.”
+
+add 10 people to Sales in May 2026
+  added: nothing
+  says: May 2026 has already happened. This forecast covers April to June 2027, so “add 10 people to Sales in May 2026” isn’t included.
+
+add 10 people to Sales in May 2030
+  added: nothing
+  says: May 2030 is after this forecast ends. It covers April to June 2027, so “add 10 people to Sales in May 2030” isn’t included.
+
+add 10 people to Sales next month
+  added: nothing
+  says: February 2027 is before this forecast starts. This forecast covers April to June 2027, so “add 10 people to Sales next month” isn’t included.
+
+add 10 people to Sales in two months
+  added: nothing
+  says: March 2027 is before this forecast starts. This forecast covers April to June 2027, so “add 10 people to Sales in two months” isn’t included.
+
+add 10 people to Sales by end of year
+  added: nothing
+  says: December 2027 is after this forecast ends. It covers April to June 2027, so “add 10 people to Sales by end of year” isn’t included.
+
+add 10 people to Sales gradually through June
+  added: nothing
+  says: To add people gradually, select People in the forecast. Here, say the month they join, such as “10 people join Sales in June.”
+
+add 10 people to Sales starting mid-May
+  added: Sales: 10 people added, May to June 2027
+
+add 10 people to Sales on May 15
+  added: nothing
+  says: Describe one amount for each change.
+
+add 10 people to Sales in May and remove them in June
+  added: Sales: 10 people added, May to June 2027
+
+temporary: 20 contractors join Engineering for May and June
+  added: Engineering: 20 people added, May to June 2027
+
+interns join Engineering in June and leave in August
+  added: nothing
+  says: Say how many people, such as “10 engineers join in May.”
+
+10 people move from Sales to Marketing in May
+  added: Sales: 10 people removed, May to June 2027 | Marketing: 10 people added, May to June 2027
+
+Sales merges into Marketing in May
+  added: nothing
+  says: Groups can’t be merged or renamed here. To move people, say how many, such as “10 people move from Sales to Marketing in May.”
+
+rename Sales to Revenue
+  added: nothing
+  says: Groups can’t be merged or renamed here. To move people, say how many, such as “10 people move from Sales to Marketing in May.”
+
+Sales and Marketing each add 5 people in May
+  added: nothing
+  says: Say how much changes for each one, such as “5 people join Sales and 3 join Finance.”
+
+each team adds 5 people in May
+  added: nothing
+  says: Describe each group’s change, such as “5 people join Sales in May, 5 join Finance.”
+
+everyone gets Claude in May
+  added: nothing
+  says: To roll Claude out to more people, say how many join each group, such as “200 people join Operations in May.”
+
+roll out to the whole company in May
+  added: nothing
+  says: To roll Claude out to more people, say how many join each group, such as “200 people join Operations in May.”
+
+the rest of the company starts in April
+  added: nothing
+  says: To roll Claude out to more people, say how many join each group, such as “200 people join Operations in May.”
+
+developers use Claude Code heavily from May
+  added: nothing
+  says: To change how much a group uses Claude, select People in the forecast and choose light, typical, or heavy. Here, describe a change in usage, such as “Engineering’s usage doubles in May.”
+
+engineering becomes heavy users in May
+  added: nothing
+  says: To change how much a group uses Claude, select People in the forecast and choose light, typical, or heavy. Here, describe a change in usage, such as “Engineering’s usage doubles in May.”
+
+sales becomes light users
+  added: nothing
+  says: To change how much a group uses Claude, select People in the forecast and choose light, typical, or heavy. Here, describe a change in usage, such as “Engineering’s usage doubles in May.”
+
+Finance usage returns to normal in July
+  added: nothing
+  says: Give the earlier change a last month instead, and usage returns to normal after it.
+
+usage spikes in December then goes back to normal
+  added: nothing
+  says: Give the earlier change a last month instead, and usage returns to normal after it.
+
+Black Friday triples support volume
+  added: nothing
+  says: November 2027 is after this forecast ends. It covers April to June 2027, so “Black Friday triples support volume” isn’t included.
+
+seasonal: support doubles every November
+  added: nothing
+  says: November 2027 is after this forecast ends. It covers April to June 2027, so “seasonal: support doubles every November” isn’t included.
+
+10 people join Sales in May. Finance doubles in June.
+  added: Sales: 10 people added, May to June 2027 | Finance: usage up 100%, June 2027
+
+10 people join Sales in May; Finance doubles in June
+  added: Sales: 10 people added, May to June 2027 | Finance: usage up 100%, June 2027
+
+Add 10 people to Sales in May!!!
+  added: Sales: 10 people added, May to June 2027
+
+ADD 10 PEOPLE TO SALES IN MAY
+  added: Sales: 10 people added, May to June 2027
+
+10 ppl join sales in may
+  added: Sales: 10 people added, May to June 2027
+
+sales +10 in may
+  added: nothing
+  says: Say whether this is people or usage, such as “10 people join Sales in May” or “Sales’ usage goes up 10% in May.”
+
++10 sales may
+  added: nothing
+  says: Say whether this is people or usage, such as “10 people join Sales in May” or “Sales’ usage goes up 10% in May.”
+
+Sales: 10 more people, May
+  added: Sales: 10 people added, May to June 2027
+
+asdf
+  added: nothing
+  says: Say what changes, by how much, and when.
+
+🙂
+  added: nothing
+  says: Say what changes, by how much, and when.
+
+10
+  added: nothing
+  says: Say what changes, by how much, and when.
+
+May
+  added: nothing
+  says: Say what changes, by how much, and when.
+
+add 10 people to Sales in May but not if the budget is cut
+  added: Sales: 10 people added, May to June 2027
+  says: “not if the budget is cut” isn’t included. This changes the budget, not the forecast. Change it on the Budget tab.
+
+add 10 people to Saels in May
+  added: Sales: 10 people added, May to June 2027
+  assumed: Read “Saels” as Sales.
+
+add 10 people to the Sales Team in May
+  added: Sales: 10 people added, May to June 2027
+
+Engineering's Opus usage moves to Sonnet in June
+  added: Engineering: 12% Fable, 84% Sonnet, 4% Haiku, June 2027
+
+double the engineers but make those ones only use opus and do this in feb and march, split between the two
+  added: (needs an answer)
+  asks: Did you mean more people in Engineering, or more usage? [300 more people] [100% more usage]
+  says: “make those ones only use opus” isn’t included. A model can only be set for a whole group, not for some of its people. To give new people their own model, add them as a new group first, then set its model. “do this in feb and march” isn’t included. This refers to another part of the sentence. Describe it as a change of its own, such as “5 people join Engineering in April.” “split between the two” isn’t included. Enter the number for each month, such as “5 people join Engineering in April, and 5 join in May.”

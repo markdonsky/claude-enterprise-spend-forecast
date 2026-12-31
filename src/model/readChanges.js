@@ -19,6 +19,17 @@ import {
 } from './readExpected.js';
 import { EVERYONE } from './constants.js';
 import { monthName } from './time.js';
+import {
+  completeChoices,
+  everyday,
+  article,
+  fitExamples,
+  missingGroup,
+  newGroupName,
+  outsideForecast,
+  questionFor,
+  withNewGroup,
+} from './readHelp.js';
 
 const modelAt = (word) => MODELS.findIndex(({ short }) => short.toLowerCase() === word);
 const MODEL = /\b(fable|opus|sonnet|haiku)\b/g;
@@ -383,8 +394,8 @@ function notIncluded(problems, isPart) {
 export function readChanges(text, company, plan) {
   // "10 join Sales" means people.
   const groups = groupNames(company, plan).join('|');
-  const said = text
-    .trim()
+  const { text: plain, assumed } = everyday(text.trim(), company, plan);
+  const said = plain
     // "Can you add 10 people to Sales in May, please" is a request, not a question.
     .replace(/^(please|can you|could you|would you)\s+/i, '')
     .replace(/,?\s+please[.!]?$/i, '')
@@ -450,17 +461,55 @@ export function readChanges(text, company, plan) {
       Object.assign(item, { from: before.from, to: before.to });
   });
   const problems = read.filter(({ problem }) => problem);
-  return {
-    items: items.map(({ isWhole, endsSentence, ...item }) => ({
+  const named = withNewGroup(
+    items.map(({ isWhole, endsSentence, ...item }) => ({
       ...item,
       text: items.length === 1 && !problems.length ? text : item.text,
     })),
-    problem: !problems.length
-      ? null
-      : !items.length && problems.length > 2
-        ? nothingRead(problems)
-        : notIncluded(problems, parts.length > 1),
-  };
+    newGroupName(plain),
+  );
+  // Months the forecast can't use are said, not added.
+  const { items: kept, problems: outside } = outsideForecast(named, company, plan);
+  const asked = completeChoices(questionFor(plain, kept, company, plan), company, plan);
+  const final = asked?.reading ?? kept;
+  const skipped = problems.map(({ part }) => part);
+  return explained(
+    {
+      items: final,
+      assumed,
+      skipped,
+      question: asked?.choices?.length
+        ? { question: asked.question, choices: asked.choices }
+        : null,
+      ...withOutside(
+        !problems.length
+          ? null
+          : !items.length && problems.length > 2
+            ? nothingRead(problems)
+            : notIncluded(problems, parts.length > 1),
+        outside,
+      ),
+    },
+    plain,
+    company,
+    plan,
+  );
+}
+
+/** The reader's problems, then any months outside the forecast. */
+const withOutside = (problem, outside) => ({
+  problem: [problem, ...outside].filter(Boolean).join(' ') || null,
+});
+
+/** Says when a sentence names a group this forecast doesn't have, and fits every example to this forecast. */
+function explained(result, text, company, plan) {
+  const missing = !result.items.length && missingGroup(text, company, plan);
+  const groups = groupNames(company, plan);
+  const intro =
+    missing &&
+    `This forecast doesn’t have ${article(missing)} ${missing} group. Its groups are ${groups.length > 2 ? `${groups.slice(0, -1).join(', ')}, and ${groups.at(-1)}` : groups.join(' and ')}.`;
+  const problem = [intro, result.problem].filter(Boolean).join(' ') || null;
+  return { ...result, problem: fitExamples(problem, company, plan) };
 }
 
 /** Sentences to start from. The first one shows several changes at once. */

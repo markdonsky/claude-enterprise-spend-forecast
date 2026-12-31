@@ -144,7 +144,7 @@ function Section({ title, placeOf }) {
   return (
     <section className="about-section" aria-label={title}>
       <h3>{title}</h3>
-      {blocks.map(({ type, items }, i) => {
+      {blocks.map(({ type, items, start }, i) => {
         if (type === 'p')
           return (
             <p key={i}>
@@ -153,7 +153,7 @@ function Section({ title, placeOf }) {
           );
         const List = type;
         return (
-          <List key={i}>
+          <List key={i} start={start > 1 ? start : undefined}>
             {items.map((item, j) => (
               <li key={j}>
                 <Inline text={item} placeOf={placeOf} />

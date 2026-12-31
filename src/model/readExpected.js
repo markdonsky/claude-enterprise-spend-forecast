@@ -268,17 +268,66 @@ const BEYOND = [
     'A model can only be set for a whole group, not for some of its people. To give new people their own model, add them as a new group first, then set its model.',
   ],
   [
-    /\bsplit (between|across|over)\b|\bhalf in\b|\bhalf (of them|each month)\b/,
+    /\bsplit (between|across|over)\b|(^|, |\band )half in\b|\bhalf (of them|each month)\b/,
     'Enter the number for each month, such as “5 people join Engineering in February, and 5 join in March.”',
   ],
   [
-    /^(do|make|repeat) (this|that|it|the same)\b|\b(those|these) ones\b/,
+    /^(do|repeat) (this|that|it|the same)\b|\b(those|these) ones\b/,
     'This refers to another part of the sentence. Describe it as a change of its own, such as “5 people join Engineering in March.”',
   ],
-  // "Double the engineers" could mean people or usage, so it asks instead of guessing.
   [
-    /^(double|triple|halve|quadruple) the (?!usage\b)[a-z]+(?! (usage|use)\b)/,
-    'Say whether the number of people or their usage changes, such as “10 people join Engineering in February” or “Engineering’s usage doubles in February.”',
+    /\b\d+\.\d+\s+(?:more |new |extra )?(people|persons?|hires|employees|staff|engineers|developers|devs|salespeople|sellers|marketers|accountants|lawyers|contractors|interns)\b/,
+    'Enter a whole number of people, such as “4 people join Sales in May.”',
+  ],
+  [
+    // Only when it doesn't say when. With a month, quarter, year, or start, it reads fine.
+    /^(?!.*\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|.*\b(q[1-4]|20\d\d|from|starting|until|through|year|quarter)\b).*\b(add|adds|hire|hires|join|joins)\b.*\b(every|each) month\b/,
+    'Adding people every month can’t be described here. Describe each month, such as “5 people join Engineering in April, 5 join in May,” or select People in the forecast.',
+  ],
+  [
+    /\ball (of our |the )?agents\b/,
+    'Name one agent at a time, such as “Issue resolution moves to Haiku in May.”',
+  ],
+  [
+    /\b(some|a few|several|a couple of|many|lots of|a bunch of) (more |new )?(people|engineers|developers|devs|hires|salespeople|staff|employees|interns|contractors)\b|^(?!.*\d)(interns|contractors|new hires|hires)\b/,
+    'Say how many people, such as “10 engineers join in May.”',
+  ],
+  [
+    /\b(cut|lower|reduce|raise|increase)s? (the |our )?(forecast|total|spend|costs?)\b/,
+    'This changes the total, not what causes it. Say what changes, such as “Marketing moves to Haiku in May.”',
+  ],
+  [
+    // Only when it doesn't say how many people go where: “merge with a partner: 67 in Marketing” reads fine.
+    /^(?!.*\b\d[\d,]* (people |more )?(in|joins?|to) [a-z]).*\b(merges?|merged|renames?|renamed|combines?|combined)\b/,
+    'Groups can’t be merged or renamed here. To move people, say how many, such as “10 people move from Sales to Marketing in May.”',
+  ],
+  [
+    /\b(everyone|everybody|whole company|entire company|rest of the company|company-wide)\b.*\b(gets?|starts?|joins?|rolls? out)\b|\broll(s|ing)? (it |claude )?out\b/,
+    'To roll Claude out to more people, say how many join each group, such as “200 people join Operations in May.”',
+  ],
+  [
+    /\b(heavy|light|power) users?\b|\bheavily\b|\blightly\b/,
+    'To change how much a group uses Claude, select People in the forecast and choose light, typical, or heavy. Here, describe a change in usage, such as “Engineering’s usage doubles in May.”',
+  ],
+  [
+    /(^|\s)\+\d+/,
+    'Say whether this is people or usage, such as “10 people join Sales in May” or “Sales’ usage goes up 10% in May.”',
+  ],
+  [
+    /\b(add|hire|join|plus) 0\b|\b0 (more |new )?(people|persons?)\b/,
+    'Enter a number of people above zero.',
+  ],
+  [
+    /\b(each|every) (team|group|department)\b|\ball (teams|groups|departments) (add|hire|grow)/,
+    'Describe each group’s change, such as “5 people join Sales in May, 5 join Finance.”',
+  ],
+  [
+    /\bgradual(ly)?\b/,
+    'To add people gradually, select People in the forecast. Here, say the month they join, such as “10 people join Sales in June.”',
+  ],
+  [
+    /^(?!.*\b(fable|opus|sonnet|haiku|\d)).*\b(cheaper|save money|cut costs?|reduce costs?|lower costs?|spend less)\b/,
+    'Say what changes to lower the forecast, such as “Marketing moves to Haiku in May.”',
   ],
   [
     /\b(any ?time|sometime|either)\b/,

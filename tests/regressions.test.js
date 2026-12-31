@@ -138,7 +138,7 @@ describe('a spend target in a description', () => {
   });
   it.each(['Limit spend to $4k', 'Stay within $5,000', 'Reduce spend to 4,000 dollars'])(
     'adds nothing for a target alone: %s',
-    (text) => expect(read(text)).toEqual({ items: [], problem: SPEND_GOAL }),
+    (text) => expect(read(text)).toMatchObject({ items: [], problem: SPEND_GOAL }),
   );
   it.each([
     ['Issue resolution costs less than $2 per issue in May', 2],
