@@ -96,6 +96,7 @@ export default function App({ saved }) {
     }));
     window.scrollTo(0, 0);
   };
+  useBrowserHistory(all, setAll);
   const state = all.organizations[openId];
   const isHome = !state.setup && !state.forecasts.some(({ id }) => id === state.activeId);
   return (
@@ -138,6 +139,69 @@ export default function App({ saved }) {
       )}
     </>
   );
+}
+
+/** The screen someone is on: the organization, the open forecast and its tab, or a new forecast. */
+function viewOf({ openId, organizations }) {
+  const { forecasts, activeId, tab, setup } = organizations[openId];
+  const isOpen = forecasts.some(({ id }) => id === activeId);
+  return { openId, activeId: isOpen ? activeId : null, tab: isOpen ? tab : null, setup: !!setup };
+}
+
+/**
+ * Lets the browser's Back and Forward buttons move between screens. Each new screen adds a step to the browser's
+ * history, and going back shows that screen again. Side panels aren't steps. Where a browser doesn't allow this,
+ * Back works as it would on any single page.
+ */
+function useBrowserHistory(all, setAll) {
+  const view = viewOf(all);
+  const key = JSON.stringify(view);
+  const last = useRef(null);
+  const restoring = useRef(false);
+  useEffect(() => {
+    try {
+      if (restoring.current) {
+        // A screen that can't come back, such as a finished new forecast, takes the place of its step.
+        restoring.current = false;
+        last.current = key;
+        if (JSON.stringify(window.history.state) !== key) window.history.replaceState(view, '');
+        return;
+      }
+      if (key === last.current) return;
+      if (last.current === null) window.history.replaceState(view, '');
+      else window.history.pushState(view, '');
+      last.current = key;
+    } catch {
+      // Some framed pages can't change the browser's history. Nothing else depends on it.
+    }
+  });
+  useEffect(() => {
+    const go = ({ state: to }) => {
+      if (!to?.openId) return;
+      restoring.current = true;
+      setAll((now) => {
+        const organization = now.organizations[to.openId];
+        if (!organization) return { ...now };
+        return {
+          ...now,
+          openId: to.openId,
+          organizations: {
+            ...now.organizations,
+            [to.openId]: {
+              ...organization,
+              activeId: to.activeId,
+              tab: to.tab ?? 'forecast',
+              setup: to.setup ? organization.setup : null,
+              openAt: null,
+            },
+          },
+        };
+      });
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('popstate', go);
+    return () => window.removeEventListener('popstate', go);
+  }, [setAll]);
 }
 
 /** The answers a new forecast starts from: estimates for a new organization, or actual usage for another. */
