@@ -50,7 +50,9 @@ import { beyondForecast } from '../shared/Adoption.jsx';
 import AgentRamp from '../shared/AgentRamp.jsx';
 import ChangeDates from '../changes/ChangeDates.jsx';
 import { CostQuestion } from './CostQuestion.jsx';
-import { ChooseOrEnter, Exact, GrowthField } from '../shared/Choose.jsx';
+import { ChooseOrEnter, Exact, GrowthField, percent } from '../shared/Choose.jsx';
+import GrowthSlider from '../shared/GrowthSlider.jsx';
+import { GROWTH_STEPS, TREND_STEP } from '../../model/growth.js';
 import { AboutAgent } from '../shared/AboutBenchmarks.jsx';
 import AgentWork from '../shared/AgentWork.jsx';
 import { SourceNote } from '../shared/Source.jsx';
@@ -123,20 +125,30 @@ export default function AgentSettings({ company, plan, period, weights, name, on
       result: dollarsAndCents(total.cost / total.amount),
     };
   };
-  const levels = !isNew && [
-    {
-      id: 'trend',
-      title: (
-        <Calc quiet of={trendParts}>
-          Recent trend: {count(trend)}
-        </Calc>
-      ),
-    },
-    { id: info.tasks, title: `No change: ${count(info.tasks)}` },
-  ];
   const pace = plan.pace?.[name];
   const jump = plan.work[name] == null && pace == null && jumpIn(company, name);
-  const volume = pace != null ? 'custom' : (plan.work[name] ?? 'trend');
+  // Each step from no growth to much faster: from the latest month's work toward the recent trend, and past it.
+  const steps = isNew
+    ? []
+    : GROWTH_STEPS.map(({ share }) => Math.round(info.tasks + share * (trend - info.tasks)));
+  const level =
+    pace != null
+      ? -1
+      : plan.work[name] == null
+        ? TREND_STEP
+        : steps.findIndex((amount, i) => i !== TREND_STEP && amount === plan.work[name]);
+  const distance = steps.map((amount) => Math.abs(amount - work));
+  /** How a step's amount is worked out: the latest month, and part of the way to the recent trend or past it. */
+  const stepParts = (i, amount) => ({
+    lines: [
+      { label: `${monthLabel(company.lastActual)}, actual`, value: count(info.tasks) },
+      { label: 'Recent trend, on average', value: count(trend) },
+    ],
+    label: i
+      ? `${monthName(company.lastActual)}, plus ${GROWTH_STEPS[i].share * 100}% of the difference`
+      : `Stays at ${monthName(company.lastActual)}’s level`,
+    result: count(amount),
+  });
   const buildUp = (isNew && plan.agents[name].buildUp) || 1;
   const grows = isNew && Boolean(plan.agents[name].growth);
   const most = plan.most[name] !== undefined ? plan.most[name] : usualMost(company, plan, name);
@@ -151,14 +163,23 @@ export default function AgentSettings({ company, plan, period, weights, name, on
           <AboutAgent {...{ company, plan, name }} />
         </>
       ) : (
-        <ChooseOrEnter
+        <GrowthSlider
           label={title}
-          options={levels}
-          value={volume}
-          onChange={(id) =>
-            id === 'trend' ? onPlan(clearWork(plan, [name])) : setVolume(Number(id))
+          amounts={steps.map((amount, i) => ({
+            text: `${count(amount)} per month`,
+            shown: (
+              <Calc of={i === TREND_STEP ? trendParts : () => stepParts(i, amount)}>
+                {count(amount)} per month
+              </Calc>
+            ),
+          }))}
+          level={level}
+          nearest={distance.indexOf(Math.min(...distance))}
+          own={
+            pace != null
+              ? `Your own growth: ${percent(pace)} per month.`
+              : `Your own amount: ${count(work)} per month.`
           }
-          resetLabel="Reset to recent trend"
           fields={
             <>
               <Exact
@@ -176,13 +197,15 @@ export default function AgentSettings({ company, plan, period, weights, name, on
               />
             </>
           }
+          onStep={(i) => (i === TREND_STEP ? onPlan(clearWork(plan, [name])) : setVolume(steps[i]))}
+          onReset={() => onPlan(clearWork(plan, [name]))}
         >
           <SourceNote
             kind="actual"
-            text={`${count(info.tasks)} in ${monthLabel(company.lastActual)}. “Recent trend” continues the trend from ${trendData.range}.`}
+            text={`${count(info.tasks)} in ${monthLabel(company.lastActual)}. The recent trend continues the trend from ${trendData.range}.`}
             data={trendData}
           />
-        </ChooseOrEnter>
+        </GrowthSlider>
       )}
       {isNew && (
         <ChangeDates

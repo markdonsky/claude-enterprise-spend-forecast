@@ -1,12 +1,10 @@
-// How much usage grows each month: a slider from no growth to twice the recent trend, with the recent trend in the
-// middle. People and agents use the same one. Someone with their own rate can enter it instead.
-import { useState } from 'react';
+// How much usage grows each month, for people or for active agents, on the same slider.
 import { growth } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
-import { GROWTH_STEPS, TREND_STEP, growthRate, setGrowth, setRate } from '../../model/growth.js';
+import { GROWTH_STEPS, growthRate, setGrowth, setRate } from '../../model/growth.js';
 import { agentsTrendRecord, trendsRecord } from '../../model/records.js';
 import { GrowthField, percent } from '../shared/Choose.jsx';
-import { Slider } from '../shared/ui.jsx';
+import GrowthSlider from '../shared/GrowthSlider.jsx';
 import { AgentTrendData, SourceNote, TrendData } from '../shared/Source.jsx';
 
 const ABOUT = {
@@ -28,73 +26,31 @@ export default function Trend({ company, plan, kind, onPlan }) {
   const rates = GROWTH_STEPS.map(({ share }) => growthRate(company, at(share), kind));
   const isOwn = plan.rates?.[kind] != null;
   const level = isOwn ? -1 : GROWTH_STEPS.findIndex(({ share }) => share === plan.growth[kind]);
-  const isCustom = level < 0;
   const current = growthRate(company, plan, kind);
   const distance = rates.map((rate) => Math.abs(rate - current));
-  const nearest = isCustom ? distance.indexOf(Math.min(...distance)) : level;
-  const [isTyping, setTyping] = useState(isCustom);
-  const step = GROWTH_STEPS[level];
-  const text = isCustom
-    ? `Your own rate: ${percent(current)} per month.`
-    : `${step.name}: ${percent(rates[level])} per month. ${step.note}`;
   const trends = kind === 'people' ? trendsRecord(company) : agentsTrendRecord(company);
   return (
-    <div className="level-slider growth-slider" role="group" aria-label={label}>
-      <p className="growth-label">{label}</p>
-      <Slider
-        label={label}
-        text={text}
-        value={nearest}
-        today={TREND_STEP}
-        max={GROWTH_STEPS.length - 1}
-        onChange={(next) => {
-          setTyping(false);
-          onPlan(at(GROWTH_STEPS[next].share));
-        }}
-      />
-      <div className="level-names" aria-hidden="true">
-        <span>{GROWTH_STEPS[0].name}</span>
-        <span>{GROWTH_STEPS[TREND_STEP].name}</span>
-        <span>{GROWTH_STEPS.at(-1).name}</span>
-      </div>
-      <p className="level-text" aria-live="polite">
-        {isCustom ? (
-          text
-        ) : (
-          <>
-            <b>{step.name}:</b>{' '}
-            <Calc
-              of={() => growth(company, at(step.share), kind, `${percent(rates[level])} per month`)}
-            >
-              {percent(rates[level])} per month
-            </Calc>
-            . <span className="muted">{step.note}</span>
-          </>
-        )}
-      </p>
-      {isTyping || isCustom ? (
-        <div className="custom-fields">
-          <GrowthField value={current} onChange={(rate) => onPlan(setRate(plan, kind, rate))} />
-        </div>
-      ) : (
-        <button type="button" className="link" onClick={() => setTyping(true)}>
-          Enter your own rate
-        </button>
-      )}
-      {level !== TREND_STEP && (
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setTyping(false);
-            onPlan(at(1));
-          }}
-        >
-          Reset to recent trend
-        </button>
-      )}
+    <GrowthSlider
+      label={label}
+      amounts={GROWTH_STEPS.map(({ share }, i) => ({
+        text: `${percent(rates[i])} per month`,
+        shown: (
+          <Calc of={() => growth(company, at(share), kind, `${percent(rates[i])} per month`)}>
+            {percent(rates[i])} per month
+          </Calc>
+        ),
+      }))}
+      level={level}
+      nearest={distance.indexOf(Math.min(...distance))}
+      own={`Your own rate: ${percent(current)} per month.`}
+      fields={
+        <GrowthField value={current} onChange={(rate) => onPlan(setRate(plan, kind, rate))} />
+      }
+      onStep={(i) => onPlan(at(GROWTH_STEPS[i].share))}
+      onReset={() => onPlan(at(1))}
+    >
       <SourceNote kind="actual" text={basis(trends.range)} />
       {kind === 'people' ? <TrendData {...trends} /> : <AgentTrendData {...trends} />}
-    </div>
+    </GrowthSlider>
   );
 }
