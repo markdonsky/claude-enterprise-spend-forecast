@@ -9,21 +9,31 @@ describe('the README in the About dialog', () => {
   it('has every section the dialog shows', () => {
     for (const title of [
       'See it in five minutes',
-      'What’s real, and what isn’t',
+      'What’s real, and what’s simulated',
       'What I’d build next',
-      'If I had more time',
+      'What I’d validate further',
     ])
       expect(sections[title]?.length, title).toBeGreaterThan(0);
   });
 
-  it('keeps the README’s closing note out of its last section', () => {
-    const last = Object.values(sections).at(-1);
-    expect(last.at(-1).type).not.toBe('p');
+  it('ends the last section the dialog shows with its list', () => {
+    expect(sections['What I’d validate further'].at(-1).type).toBe('ul');
   });
 
   it('leaves out code', () => {
     const text = JSON.stringify(sections['Run it yourself']);
-    expect(text).not.toContain('npm install');
+    expect(text).not.toContain('git clone');
+  });
+
+  it('reads tables and subheadings', () => {
+    const real = sections['What’s real, and what’s simulated'];
+    const table = real.find(({ type }) => type === 'table');
+    expect(table.rows[0]).toEqual(['Component', 'Implementation']);
+    expect(table.rows.length).toBeGreaterThan(2);
+    expect(
+      real.some(({ type, items }) => type === 'h4' && items[0] === 'Forecast uncertainty'),
+    ).toBe(true);
+    expect(JSON.stringify(real)).not.toContain('---');
   });
 
   it('reads bold, links, and code', () => {

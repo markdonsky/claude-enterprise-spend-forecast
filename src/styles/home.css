@@ -1155,6 +1155,32 @@ dialog.about-dialog {
 .about-section li + li {
   margin-top: 8px;
 }
+.about-section h4 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.about-table {
+  width: 100%;
+  margin: 0 0 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.about-table :is(th, td) {
+  padding: 7px 12px 7px 0;
+  white-space: normal; /* the README's sentences wrap, unlike the app's tables of numbers */
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.about-table th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.about-table td {
+  color: var(--ink-soft);
+}
 .about-section li::marker {
   color: var(--muted);
 }
@@ -1320,4 +1346,44 @@ dialog.about-dialog {
   .list-row > :nth-child(5):not(.copy-page) {
     text-align: left;
   }
+}
+
+/* Saving spend limits: what changes, and any that would stop spend early. */
+.confirm-limits {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+.confirm-limits p {
+  margin: 0;
+}
+.limit-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.limit-changes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.confirm-limits .limit-warning {
+  display: grid;
+  gap: 8px;
+}
+.confirm-limits .limit-warning ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.confirm-limits .check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.month-breakdown {
+  margin: 10px 0 0;
+  font-size: 13px;
 }

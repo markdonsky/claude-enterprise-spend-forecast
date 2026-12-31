@@ -206,13 +206,30 @@ export function structure(company, plan, { id, title, item, undo }) {
       when,
     };
   }
-  // A change with no dates of its own, such as a model change, applies to every month of the forecast.
+  // A change to what past usage predicts, such as an agent's work or model. Its months, if it has its own, end its
+  // title: "Issue resolution: Haiku instead of Sonnet, May to June 2027." Otherwise it's every month of the forecast.
+  const type = ADJUSTED.find(([pattern]) => pattern.test(id))?.[1] ?? 'Change';
+  const dates = title.match(/, ((?:[A-Z][a-z]+(?: \d{4})? to )?[A-Z][a-z]+ \d{4})$/)?.[1];
+  const history = id.startsWith('growth ') && historyNote(company, plan, [{ id }]);
   return {
-    type: id.startsWith('models ') ? 'Models' : 'Change',
-    change: title,
-    when: rangeLabel(...plan.span),
+    type,
+    change: `${dates ? title.slice(0, -dates.length - 2) : title}${history ? `. ${history}` : ''}`,
+    when: dates ?? rangeLabel(...plan.span),
   };
 }
+
+/** What kind of change an adjustment is, by its id. */
+const ADJUSTED = [
+  [/^growth people$/, 'Usage growth'],
+  [/^growth agents$/, 'Agent growth'],
+  [/^split /, 'Usage'],
+  [/^models /, 'Models'],
+  [/^work /, 'Agent work'],
+  [/^most /, 'Agent maximum'],
+  [/^model /, 'Agent model'],
+  [/^cost /, 'Agent cost'],
+  [/^starts$/, 'Likely agents'],
+];
 
 /**
  * The changes someone added, undone one at a time, newest plan first: { steps: [{ edit, months }], without, rest }.
@@ -283,9 +300,10 @@ export function changesByRow(company, result, before, weights) {
  * { baseline, latest, months, label, total, history: { rows, total }, yours: { rows, total } }, or null without past
  * usage.
  *
- * history: what the past usage predicts, with the person's own adjustments to those predictions, largest first.
- * A row someone adjusted has `adjusted: { notes, ids }`, so it can say so and be reset.
- * yours: each change that adds something, in the order it was made, measured one after another.
+ * history: what past usage predicts, with none of the person's changes, largest first. It stays the same whatever they
+ * change, so it can be compared with their plan.
+ * yours: every change they made, one row each, in the order they're listed, measured one after another. Changes can
+ * affect each other, such as people who join an agent's group, so each is measured on top of the ones listed after it.
  */
 export function growthDrivers(company, plan, result, weights) {
   if (company.isNew || !company.past?.length) return null;
@@ -293,8 +311,7 @@ export function growthDrivers(company, plan, result, weights) {
   const latest = spendInMonth(company.past.at(-1));
   const label = monthLabel(company.lastActual);
   const baseline = latest * months;
-  const edits = listEdits(company, plan);
-  const { steps, without, rest } = additions(company, plan);
+  const { steps, without, rest } = additions(company, plan, () => true);
   const yours = steps.map(({ edit, months: effect }) => ({
     ...edit,
     ...structure(company, plan, edit),
@@ -302,7 +319,7 @@ export function growthDrivers(company, plan, result, weights) {
   }));
   const before = totalFor(rest.total, weights);
 
-  // From past usage: what's left, explained one prediction at a time.
+  // From past usage: the whole difference with none of their changes, explained one prediction at a time.
   const rows = listChanges(company, without, weights)
     .filter(({ amount }) => Math.abs(amount) >= 1)
     .map((change, i) => ({
@@ -323,49 +340,13 @@ export function growthDrivers(company, plan, result, weights) {
       place: { view: 'agents' },
     });
 
-  // Mark each prediction someone adjusted. An adjustment with no row of its own is listed with your changes.
-  for (const edit of edits.filter((item) => !isAddition(item))) {
-    const type = adjusts(edit);
-    let row = rows.find((item) => item.type && item.type === type);
-    // An adjustment can take a prediction down to nothing. It keeps its row, at $0, so it can still be reset.
-    if (!row && type) {
-      row = {
-        id: `${type}-adjusted`,
-        type,
-        amount: 0,
-        ...describe(company, without, { type, title: '' }),
-      };
-      rows.splice(rows.findIndex(({ id }) => id === 'cost-per-run') >>> 0, 0, row);
-    }
-    if (!row) {
-      yours.push({ ...edit, ...structure(company, plan, edit), amount: 0 });
-      continue;
-    }
-    row.adjusted ??= { titles: [], ids: [] };
-    row.adjusted.titles.push(edit.title);
-    row.adjusted.ids.push(edit.id);
-  }
-  // "Changed by you. Your history suggests 8% growth per month." or "Changed by you: Sales: all usage on Opus."
-  for (const row of rows.filter(({ adjusted }) => adjusted)) {
-    const ids = row.adjusted.ids;
-    const history = historyNote(
-      company,
-      plan,
-      edits.filter(({ id }) => ids.includes(id)),
-    );
-    row.adjusted.note = history
-      ? `Changed by you. ${history}`
-      : `Changed by you: ${row.adjusted.titles.join('. ')}.`;
-  }
-
-  const historyTotal = before - baseline;
   return {
     baseline,
     latest,
     months,
     label,
     total: totalFor(result.total, weights) - baseline,
-    history: { rows, total: historyTotal },
+    history: { rows, total: before - baseline },
     yours: { rows: yours, total: sum(yours.map(({ amount }) => amount)) },
   };
 }
@@ -389,7 +370,8 @@ const MOST = 3;
  */
 export function monthReasons(company, plan, result) {
   if (company.isNew || !company.past?.length) return {};
-  const { steps, without } = additions(company, plan);
+  // As in growthDrivers, every change someone made is theirs, not past usage's.
+  const { steps, without } = additions(company, plan, () => true);
   const effects = listEffects(company, without);
   const { lastActual } = company;
   const [, last] = plan.span;

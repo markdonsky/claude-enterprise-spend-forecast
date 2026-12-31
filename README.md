@@ -1,59 +1,110 @@
 # Claude Enterprise Spend Forecast
 
-Companies can see what Claude costs today, but not what it will cost as adoption grows. This prototype turns a forecast into a budget finance can approve, then tracks spend against it.
+Enterprise customers can see what Claude costs today, but forecasting what it will cost as adoption grows is much harder. Without a credible forecast, rollout leaders struggle to plan adoption, finance teams struggle to approve budgets, and administrators struggle to set appropriate spend limits.
 
-**[Open the prototype](https://claude.ai/artifact/E9HxqTEaDBYE1y5baQFtH6)**. There’s nothing to install.
+This prototype connects those decisions in a single workflow: forecast spend, establish a budget, and track actual usage against it.
+
+**[Open the prototype](https://claude.ai/artifact/E9HxqTEaDBYE1y5baQFtH6)**. No installation is required.
 
 ## See it in five minutes
 
-It opens with **Already using Claude**, a made-up company with 1,000 people and 13 agents. Its sample data is set on February 1, 2027, one month into Q1, so there’s actual spend to track.
+The prototype opens with **Already using Claude**, a fictional company with 1,000 people and 13 agents. The sample data is set on February 1, 2027, providing one month of actual usage against which to track the Q1 forecast.
 
-1. **See the problem.** Open **Q1 2027**, then **Track**. The quarter is heading $34,519 over budget, mostly because one agent did four times the work expected in January.
-2. **Plan the next quarter.** Open **Q2 2027**. The forecast is $1,044,185, and agents are about two-thirds of it.
-3. **Change the plan.** Select **Add a change** and describe one, such as “10 people join Engineering in April.”
-4. **Set the budget.** Open **Budget** and choose a buffer. The page shows whether it would have covered past periods. If you enter less than the forecast, it shows who could run out, and asks you to confirm before you approve it.
+1. **Identify a budget risk.** Open **Q1 2027**, then **Track**. The quarter is projected to exceed its budget by $34,519, largely because one agent performed four times its expected workload in January.
+2. **Plan the next quarter.** Open **Q2 2027**. The projected spend is $1,044,185, with agents accounting for approximately two-thirds of the total.
+3. **Explore a change.** Select **Add a change** and describe a planned change in natural language, such as “10 people join Engineering in April.” See how it affects the forecast.
+4. **Establish a budget.** Open **Budget** and choose a buffer. Historical testing shows how often that buffer would have been sufficient. If the proposed budget is below the forecast, the prototype identifies who could run out of budget and requires confirmation before approval.
 
-Then select **New to Claude** at the top to see how a company with no usage gets its first forecast.
+Then switch to **New to Claude** to explore how an organization without usage history can establish its first forecast and budget.
 
-## What’s real, and what isn’t
+## What’s real, and what’s simulated
 
-- **Real:** the math, Anthropic’s model prices, and the $20 seat fee.
-- **Sample data:** the companies and their usage history. Most agent costs are made up too, because no published averages exist.
-- **Simulated:** budget approvals and spend limits stay in the prototype. Nothing changes in Claude.
-- **New to Claude:** a company with no usage history starts from published estimates, and from placeholders labeled as such where none exist. Its forecast ranges are wider to match.
-- **In production,** forecasts would be calibrated against each customer’s actual usage, more closely with each month of data.
-- **No confidence levels.** The page shows how past tests went, such as “enough in 5 of 6,” not a probability. Six tests can’t support one, and a new company has none. With many quarters across customers, the page could say how often spend lands in its range.
+The prototype is designed to demonstrate the customer workflow, forecasting methodology, and budget decisions without requiring access to live customer data.
 
-[METHOD.md](METHOD.md) explains the math and its sources.
+| Component                         | Implementation                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| Forecast calculations             | Implemented and tested                                                        |
+| Model pricing                     | Based on Anthropic’s published prices                                         |
+| Seat pricing                      | Based on the $20 seat fee                                                     |
+| Organizations and usage history   | Synthetic sample data                                                         |
+| Agent usage and costs             | Primarily illustrative assumptions where published benchmarks are unavailable |
+| Budget approvals and spend limits | Simulated within the prototype; no changes are made to Claude                 |
+
+For organizations without usage history, forecasts use published estimates where available and explicitly labeled assumptions where they are not. Forecast ranges are wider to reflect the greater uncertainty.
+
+In production, forecasts would be calibrated against each customer’s actual usage and refined as more data becomes available.
+
+### Forecast uncertainty
+
+The prototype deliberately avoids assigning statistical confidence levels that the available data cannot support.
+
+Instead, it reports observed historical performance, such as “enough in 5 of these 6 tests.” Six observations are insufficient to establish a reliable probability, and a new customer has no historical observations at all.
+
+With sufficient historical data across customers and quarters, forecast ranges could be empirically calibrated to show how frequently actual spend falls within them.
+
+See [METHOD.md](METHOD.md) for the forecasting methodology, assumptions, and sources.
 
 ## Run it yourself
 
-You need [Node.js](https://nodejs.org) 22 or later.
+The hosted prototype requires no installation. To run the source code locally, you’ll need [Node.js](https://nodejs.org) 22 or later.
 
-```
+### Download and run
+
+```bash
+git clone https://github.com/markdonsky/claude-enterprise-spend-forecast.git
+cd claude-enterprise-spend-forecast
 npm install
 npm start
 ```
 
-`npm test` checks the forecast against a separate calculation, using 5,000 planning questions. [CASES.md](CASES.md) lists the results, including what it can’t answer yet. This shows the math is right, not how accurate a forecast would be for a real company.
+The prototype opens automatically in your browser.
+
+Alternatively, select **Code → Download ZIP** on GitHub, extract the archive, and run `npm install` and `npm start` from the extracted directory.
+
+### Build and preview
+
+```bash
+npm run build
+npm run preview
+```
+
+### Run the tests
+
+```bash
+npm test
+```
+
+The automated tests check forecast calculations against an independent calculation across 5,000 planning questions.
+
+See [CASES.md](CASES.md) for test results, supported scenarios, and known limitations.
+
+These tests establish computational correctness for the scenarios tested. They do not establish predictive accuracy against real customer spend.
 
 ## What I’d build next
 
-Within the six-month roadmap:
+### Within six months
 
-1. **Prove it on real spend.** Have customers forecast a quarter that has already ended, using only data available before it began. The goal is a forecast within 15% of actual spend that also beats the customer’s existing method.
-2. **Roll up forecasts.** In a large company, let each group make its own forecast, then combine them into one forecast and budget for the whole organization. Each group still owns and updates its part, and the total updates with it.
+1. **Validate forecast accuracy against real customer spend.** Work with customers to forecast completed quarters using only the information available before each quarter began. Target forecasts within 15% of actual spend while outperforming customers’ existing forecasting methods.
 
-After six months, the next steps are measuring ROI and helping customers optimize their AI spend:
+2. **Support organizational planning at scale.** Enable individual teams and business units to own their forecasts and budgets while automatically rolling them up into an organization-wide view. Changes at the team level should be reflected in the aggregate forecast.
 
-3. **Measure ROI.** Show what Claude produces for each group of people, and for each agent, next to what it costs.
-4. **Optimize cost.** Compare outcomes across models, to find where a cheaper model gives the same results. The goal is better ROI, not just lower spend: savings can pay for more use where Claude does the most good.
+### Beyond six months
 
-## If I had more time
+3. **Measure ROI.** Connect the cost of Claude usage to the outcomes generated by individual teams and agents, helping customers understand where their AI investments deliver value.
 
-1. **Validate the workflow.** Test the full path with rollout leaders and finance leads: forecast, budget, finance approval, then spend limits.
-2. **Use real agent costs.** Replace the made-up agent costs with ones based on real usage.
-3. **Test describing a change more thoroughly.** Today it’s tested on 4,500 generated questions and 101 sentences I generated with Claude, using the page’s own reader. I’d test it with sentences from real rollout leaders and finance leads, and test how Claude reads them, which isn’t tested yet.
-4. **Integrate with Claude’s spend limits.** Send approved budgets to the spend limits Claude already has, with an admin approving every change.
+4. **Optimize spend.** Compare cost and outcomes across models to identify opportunities to achieve equivalent results at lower cost. The objective is not simply to reduce spending, but to redirect investment toward higher-value uses of Claude.
 
-I built this with Claude, first in the Claude app and then in Claude Code. It’s a prototype, not an Anthropic product.
+## What I’d validate further
+
+With more time, I would focus on four areas:
+
+- **Customer workflow.** Test the end-to-end experience with rollout leaders and finance teams, from forecasting through budget approval and spend limit management.
+- **Agent cost assumptions.** Replace illustrative agent costs with benchmarks derived from actual customer usage.
+- **Natural-language planning.** The current implementation has been tested against 4,500 generated questions and 101 sentences generated with Claude, using the prototype’s own parser. I would extend testing to real customer language and evaluate Claude-based interpretation, which has not yet been tested.
+- **Spend limit integration.** Connect approved budgets to Claude’s existing spend limit capabilities, with explicit administrator approval before changes are applied.
+
+## About this prototype
+
+I built this prototype with Claude, initially in the Claude app and subsequently in Claude Code.
+
+It is an independent product exploration, not an official Anthropic product.

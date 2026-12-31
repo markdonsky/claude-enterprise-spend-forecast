@@ -110,8 +110,8 @@ const SECTIONS = readmeSections(README);
 const TABS = [
   { id: 'overview', title: 'Overview' },
   { id: 'tour', title: 'Tour', sections: ['See it in five minutes'] },
-  { id: 'real', title: 'What’s real', sections: ['What’s real, and what isn’t'] },
-  { id: 'next', title: 'Next', sections: ['What I’d build next', 'If I had more time'] },
+  { id: 'real', title: 'What’s real', sections: ['What’s real, and what’s simulated'] },
+  { id: 'next', title: 'Next', sections: ['What I’d build next', 'What I’d validate further'] },
 ];
 
 /**
@@ -159,7 +159,38 @@ function Section({ title, placeOf }) {
   return (
     <section className="about-section" aria-label={title}>
       <h3>{title}</h3>
-      {blocks.map(({ type, items, start }, i) => {
+      {blocks.map(({ type, items, start, rows }, i) => {
+        if (type === 'h4')
+          return (
+            <h4 key={i}>
+              <Inline text={items[0]} />
+            </h4>
+          );
+        if (type === 'table')
+          return (
+            <table key={i} className="about-table">
+              <thead>
+                <tr>
+                  {rows[0].map((cell, j) => (
+                    <th key={j} scope="col">
+                      <Inline text={cell} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(1).map((row, r) => (
+                  <tr key={r}>
+                    {row.map((cell, j) => (
+                      <td key={j}>
+                        <Inline text={cell} placeOf={placeOf} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
         if (type === 'p')
           return (
             <p key={i}>

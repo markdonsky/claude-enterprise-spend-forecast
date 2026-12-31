@@ -344,8 +344,8 @@ function Agents({ company, plan, period, onPlan }) {
         <section className="setup-item" aria-label="Active agents">
           <h3>Active agents</h3>
           <ActiveSpend {...{ company, plan, active }} />
+          {/* Each agent follows its own recent trend, and changes one at a time, so there's no overall setting. */}
           <ActiveAgents {...{ company, plan, period, active, onPlan }} />
-          <Trend {...{ company, plan, onPlan }} kind="agents" />
         </section>
       )}
       <section className="setup-item compact-tiles" aria-label="New agents">

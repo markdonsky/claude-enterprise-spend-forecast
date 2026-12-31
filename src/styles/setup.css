@@ -280,6 +280,7 @@
 .compact-tiles .agent-card {
   display: grid;
   grid-template-columns: 22px 1fr;
+  align-content: start;
   column-gap: 10px;
   padding: 10px 12px;
 }

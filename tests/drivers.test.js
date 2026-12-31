@@ -32,13 +32,17 @@ describe('What’s driving growth', () => {
     ]);
   });
 
-  it('marks a prediction someone changed, keeps the total, and resets it', () => {
+  // QA-03: a change to a prediction was counted as past usage, so that total no longer meant what it said.
+  it('lists a changed prediction with your changes, keeps past usage the same, and resets it', () => {
     const changed = setGrowth(plan, 'agents', 0.5);
+    const before = growthDrivers(company, plan, result, weights);
     const next = growthDrivers(company, changed, forecast(company, changed), weights);
-    const row = next.history.rows.find(({ label }) => label === 'Agents doing more work');
-    expect(row.adjusted.note).toBe('Changed by you. Your history suggests 8% growth per month.');
+    expect(next.history).toEqual(before.history);
+    const row = next.yours.rows.find(({ type }) => type === 'Agent growth');
+    expect(row.change).toMatch(/Your history suggests 8% growth per month\.$/);
+    expect(row.amount).toBeLessThan(0);
     expect(next.history.total + next.yours.total).toBeCloseTo(next.total, 2);
-    expect(undoEdits(company, changed, row.adjusted.ids)).toEqual(plan);
+    expect(undoEdits(company, changed, [row.id])).toEqual(plan);
   });
 
   it('has nothing to show for an organization with no usage yet', () => {

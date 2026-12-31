@@ -563,3 +563,32 @@ describe('requests the reader can’t use', () => {
     ]);
   });
 });
+
+// QA-03: a model change was listed under past usage, which then fell from $214,518 to $3,259.
+describe('what drives growth', () => {
+  it('keeps past usage the same, and lists every change once', () => {
+    const company = companyFor('february');
+    const { plan, period } = nextQuarter(company, 2);
+    const weights = periodWeights(period);
+    const driversOf = (some) => growthDrivers(company, some, forecast(company, some), weights);
+    const before = driversOf(plan);
+    const { items } = readChanges(
+      '10 people join Engineering in April, and Issue resolution moves to Haiku in May',
+      company,
+      plan,
+    );
+    const changed = addChanges(company, plan, items);
+    const after = driversOf(changed);
+    expect(after.history).toEqual(before.history);
+    expect(Math.round(after.history.total)).toBe(214518);
+    expect(after.yours.rows.map(({ type }) => type).sort()).toEqual([
+      'Agent model',
+      'New agent',
+      'New people',
+      'New people',
+    ]);
+    expect(after.history.total + after.yours.total).toBeCloseTo(after.total, 2);
+    const ids = new Set(after.yours.rows.map(({ id }) => id));
+    expect(ids.size).toBe(after.yours.rows.length);
+  });
+});

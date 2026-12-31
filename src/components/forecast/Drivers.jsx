@@ -1,11 +1,10 @@
 // On the forecast page: why the forecast is higher than the latest month, in two groups. First what past usage
-// predicts, then the changes someone added. A prediction someone adjusted says so and can be reset, and each
-// change can be opened or removed. A removed change stays listed until the page closes, so it can be added back.
+// predicts, with none of their changes, then every change someone made, each of which can be opened or removed. A removed change stays listed until the page closes, so it can be added back.
 import { useState } from 'react';
 import Calc from '../shared/Calc.jsx';
 import { dollars, signedDollars } from '../../lib/format.js';
 import { difference } from '../../model/explain.js';
-import { removedChange, restoreEdit, undoEdits } from '../../model/drivers.js';
+import { removedChange, restoreEdit } from '../../model/drivers.js';
 
 const shown = (amount) => (Math.abs(amount) < 0.5 ? dollars(0) : signedDollars(amount));
 
@@ -14,7 +13,7 @@ const HISTORY_NOTE =
 const YOURS_NOTE =
   'How much this change adds. Changes are measured one after another, so together they add up to the subtotal.';
 
-export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOnly, title }) {
+export default function Drivers({ plan, drivers, onOpen, onPlan, readOnly, title }) {
   if (!drivers) return null;
   const { history, yours, total } = drivers;
   return (
@@ -32,13 +31,12 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOn
         </Calc>
         <span className="driver-action" />
       </div>
-      {history.rows.map(({ id, label, note, amount, place, adjusted }) => (
+      {history.rows.map(({ id, label, note, amount, place }) => (
         <div key={id} className="driver">
           <button type="button" disabled={readOnly || !place} onClick={() => onOpen(place)}>
             <span>
               {label}
               <small>{note}</small>
-              {adjusted && <small className="adjusted-note">{adjusted.note}</small>}
             </span>
             <span>
               <Calc quiet of={{ lines: [], note: HISTORY_NOTE }}>
@@ -46,18 +44,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOn
               </Calc>
             </span>
           </button>
-          {adjusted && !readOnly ? (
-            <button
-              type="button"
-              className="link driver-action"
-              aria-label={`Reset ${label} to your history`}
-              onClick={() => onPlan(undoEdits(company, plan, adjusted.ids))}
-            >
-              Reset
-            </button>
-          ) : (
-            <span className="driver-action" />
-          )}
+          <span className="driver-action" />
         </div>
       ))}
 

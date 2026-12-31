@@ -19,7 +19,6 @@ import { DrawerRow, Setting } from './Drawer.jsx';
 import NewAgents from '../shared/NewAgents.jsx';
 import { BudgetNote } from '../forecast/SpendRows.jsx';
 import { SourceNote } from '../shared/Source.jsx';
-import Trend from './Trend.jsx';
 
 export function Agents(props) {
   const { company, plan, result, weights, tracked, go } = props;
@@ -28,11 +27,6 @@ export function Agents(props) {
   );
   return (
     <>
-      {!company.isNew && (
-        <Setting title="Agent usage">
-          <Trend {...props} kind="agents" />
-        </Setting>
-      )}
       <Setting title="Agents">
         <DrawerRow
           title="New agent"

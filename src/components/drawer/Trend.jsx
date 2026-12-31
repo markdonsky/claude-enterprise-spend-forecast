@@ -1,22 +1,17 @@
-// How much usage grows each month, for people or for active agents, on the same slider.
+// How much usage per person grows each month. Active agents each follow their own trend, set on each agent.
 import { growth } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { GROWTH_STEPS, growthRate, setGrowth, setRate } from '../../model/growth.js';
-import { agentsTrendRecord, trendsRecord } from '../../model/records.js';
+import { trendsRecord } from '../../model/records.js';
 import { GrowthField, percent } from '../shared/Choose.jsx';
 import GrowthSlider from '../shared/GrowthSlider.jsx';
-import { AgentTrendData, SourceNote, TrendData } from '../shared/Source.jsx';
+import { SourceNote, TrendData } from '../shared/Source.jsx';
 
 const ABOUT = {
   people: {
     label: 'How much will usage per person grow each month?',
     basis: (range) =>
       `The recent trend is based on how much people used Claude, and which models they used, from ${range}.`,
-  },
-  agents: {
-    label: 'How much will active agents’ usage grow each month?',
-    basis: (range) =>
-      `The recent trend is based on how much work each active agent did from ${range}. New agents are planned separately.`,
   },
 };
 
@@ -28,7 +23,7 @@ export default function Trend({ company, plan, kind, onPlan }) {
   const level = isOwn ? -1 : GROWTH_STEPS.findIndex(({ share }) => share === plan.growth[kind]);
   const current = growthRate(company, plan, kind);
   const distance = rates.map((rate) => Math.abs(rate - current));
-  const trends = kind === 'people' ? trendsRecord(company) : agentsTrendRecord(company);
+  const trends = trendsRecord(company);
   return (
     <GrowthSlider
       label={label}
@@ -50,7 +45,7 @@ export default function Trend({ company, plan, kind, onPlan }) {
       onReset={() => onPlan(at(1))}
     >
       <SourceNote kind="actual" text={basis(trends.range)} />
-      {kind === 'people' ? <TrendData {...trends} /> : <AgentTrendData {...trends} />}
+      <TrendData {...trends} />
     </GrowthSlider>
   );
 }

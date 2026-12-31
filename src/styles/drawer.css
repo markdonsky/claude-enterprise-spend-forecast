@@ -486,9 +486,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.driver .adjusted-note {
-  color: #d97757;
-}
 .driver > button:first-child > span:last-child {
   flex: none;
 }

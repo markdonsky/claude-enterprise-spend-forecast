@@ -9,7 +9,7 @@ import { NEW_AGENTS } from '../../data/agents.js';
 import { NOT_STARTED, limitSchedule, stopDay, withLatest } from '../../model/budgets.js';
 import { todayFor, monthLabel, monthName, monthsBetween } from '../../model/time.js';
 import { MoreButton } from '../budget/ByGroupOrType.jsx';
-import { NumberField, Segmented } from '../shared/ui.jsx';
+import { Dialog, FormButtons, NumberField, Segmented } from '../shared/ui.jsx';
 import { copyText } from '../../lib/clipboard.js';
 
 // Claude's limits reset each month, so each month has its own. Member limits are the same all year.
@@ -49,6 +49,7 @@ export default function SpendLimitsPage({
   const [tab, setTab] = useState('groups');
   const [search, setSearch] = useState('');
   const [saved, setSaved] = useState(false);
+  const [isConfirming, setConfirming] = useState(false);
   const [shownAgents, setShownAgents] = useState(10);
   const [copied, setCopied] = useState(false);
 
@@ -176,6 +177,17 @@ export default function SpendLimitsPage({
         Claude’s existing Usage page. This page shows what the approved budget would set up there.
       </p>
 
+      {isConfirming && (
+        <ConfirmLimits
+          {...{ schedule, draft, months, scope }}
+          saved={spendLimits}
+          onSave={() => {
+            setConfirming(false);
+            save();
+          }}
+          onClose={() => setConfirming(false)}
+        />
+      )}
       <section className="card import num" aria-label="From the approved budget">
         <div>
           <b>{saved ? 'Limits saved' : `Suggested limits for ${name}`}</b>
@@ -186,7 +198,12 @@ export default function SpendLimitsPage({
           </p>
         </div>
         <div className="fields">
-          <button type="button" className="button primary" disabled={saved} onClick={save}>
+          <button
+            type="button"
+            className="button primary"
+            disabled={saved}
+            onClick={() => setConfirming(true)}
+          >
             {saved ? 'Saved' : 'Save limits'}
           </button>
           <button type="button" className="button" onClick={copyLimits}>
@@ -259,7 +276,8 @@ export default function SpendLimitsPage({
           <div>
             <h2>Organization spend limit</h2>
             <p className="muted">
-              The most your organization can spend per month. Set on Claude’s Usage page.
+              The most your organization’s usage can cost each month. It doesn’t include seat fees,
+              or agents in Claude Console, which have their own limits. Set on Claude’s Usage page.
             </p>
           </div>
           {scope ? (
@@ -288,6 +306,7 @@ export default function SpendLimitsPage({
             </div>
           )}
         </div>
+        <MonthBreakdown {...{ budget, month, limits, scope }} />
         {isTooLow && (
           <p className="limit-warning" role="status">
             <span>
@@ -489,3 +508,177 @@ const Table = ({ headings, children }) => (
     </table>
   </div>
 );
+
+/** Every limit in a month, by where it's set: [{ label, value }]. */
+function limitsList({ organization, groups, services, workspaces = {} }, scope) {
+  const named = (byName) =>
+    Object.entries(byName).map(([label, value]) => ({
+      label: label === NEW_AGENTS ? NOT_STARTED : label,
+      value,
+    }));
+  return [
+    ...(scope ? [] : [{ label: 'Organization', value: organization }]),
+    ...named(groups),
+    ...named(services),
+    ...named(workspaces).map(({ label, value }) => ({
+      label: `${label}, in Claude Console`,
+      value,
+    })),
+  ];
+}
+
+/**
+ * The limits that would stop spend before the month is nearly over, at the forecast: [{ month, label, day, limit,
+ * expected }]. The organization's limit covers groups and services together.
+ */
+function earlyStops(schedule, draft, months, scope) {
+  return months.flatMap((month) => {
+    const { groups, services, inConsole } = schedule[month];
+    const limits = draft.months[month];
+    const stop = (label, limit, expected) => {
+      const day = limit == null ? null : stopDay(limit, expected);
+      return day && day <= EARLY ? [{ month, label, day, limit, expected }] : [];
+    };
+    const covered = [...groups, ...services];
+    return [
+      ...(scope
+        ? []
+        : stop('Organization', limits.organization, sum(covered.map((row) => row.expected)))),
+      ...groups.flatMap((row) => stop(row.name, limits.groups[row.name], row.expected)),
+      ...services.flatMap((row) => stop(row.name, limits.services[row.name], row.expected)),
+      ...inConsole.flatMap((row) =>
+        stop(
+          row.name === NEW_AGENTS ? NOT_STARTED : row.name,
+          limits.workspaces?.[row.name],
+          row.expected,
+        ),
+      ),
+    ].sort((a, b) => a.day - b.day);
+  });
+}
+
+const MOST_LISTED = 8;
+/**
+ * Before saving: what changes, what would stop early, and that an admin applies the limits in Claude. A limit that
+ * stops spend early needs a box ticked, so it can't be saved by accident.
+ */
+function ConfirmLimits({ schedule, draft, saved, months, scope, onSave, onClose }) {
+  const [isSure, setSure] = useState(false);
+  const changes = months.flatMap((month) => {
+    const was = limitsList(saved.months[month] ?? EMPTY_MONTH, scope);
+    return limitsList(draft.months[month], scope)
+      .filter(
+        ({ label, value }) => (was.find((old) => old.label === label)?.value ?? null) !== value,
+      )
+      .map(({ label, value }) => ({
+        month,
+        label,
+        from: was.find((old) => old.label === label)?.value ?? null,
+        to: value,
+      }));
+  });
+  const early = earlyStops(schedule, draft, months, scope);
+  return (
+    <Dialog title="Save these spend limits?" onClose={onClose}>
+      <form
+        className="confirm-limits num"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave();
+        }}
+      >
+        <p>
+          {changes.length
+            ? `This changes ${plural(changes.length, 'limit')} for ${monthLabel(months[0])}${months.length > 1 ? ` to ${monthLabel(months.at(-1))}` : ''}.`
+            : 'No limits change.'}
+        </p>
+        {changes.length > 0 && (
+          <ul className="limit-changes">
+            {changes.slice(0, MOST_LISTED).map(({ month, label, from, to }) => (
+              <li key={`${month} ${label}`}>
+                <span>
+                  {monthName(month)}: {label}
+                </span>
+                <span>
+                  {dollarsOrNone(from)} → {dollarsOrNone(to)}
+                </span>
+              </li>
+            ))}
+            {changes.length > MOST_LISTED && (
+              <li className="muted">and {changes.length - MOST_LISTED} more</li>
+            )}
+          </ul>
+        )}
+        {early.length > 0 && (
+          <div className="limit-warning" role="status">
+            <p>
+              <b>
+                {plural(early.length, 'limit')} would stop spend before the end of the month, at the
+                forecast:
+              </b>
+            </p>
+            <ul>
+              {early.slice(0, MOST_LISTED).map(({ month, label, day, limit, expected }) => (
+                <li key={`${month} ${label}`}>
+                  {label} in {monthName(month)}, around{' '}
+                  <Calc of={forecastDay(limit, expected, `day ${day}`)}>day {day}</Calc>
+                </li>
+              ))}
+            </ul>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={isSure}
+                onChange={(event) => setSure(event.target.checked)}
+              />{' '}
+              I understand that people and agents would stop using Claude when these limits are
+              reached.
+            </label>
+          </div>
+        )}
+        <p className="muted">
+          In the product, an admin applies these on Claude’s Usage page and in Claude Console. This
+          prototype doesn’t change anything in Claude.
+        </p>
+        <FormButtons
+          submit="Save limits"
+          onCancel={onClose}
+          disabled={early.length > 0 && !isSure}
+        />
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * How a month's budget is covered: seat fees, which aren't limited, the usage limit, Claude Console's limits, and
+ * whatever is left, so the limits can be compared with the budget.
+ */
+function MonthBreakdown({ budget, month, limits, scope }) {
+  const i = month - budget.from;
+  const total = budget.monthly[i];
+  const seats = sum(budget.parts.map((part) => part.seats?.[i] ?? 0));
+  const usage = scope
+    ? sum(Object.values(limits.groups)) + sum(Object.values(limits.services))
+    : (limits.organization ?? 0);
+  const inConsole = sum(Object.values(limits.workspaces ?? {}));
+  const left = total - seats - usage - inConsole;
+  const parts = sumOf([
+    { label: 'Seat fees, which aren’t limited', value: seats },
+    { label: scope ? 'Group and service limits' : 'Organization limit', value: usage },
+    { label: 'Claude Console limits', value: inConsole },
+    { label: left < 0 ? 'More than the budget' : 'Not under a limit', value: left },
+  ]);
+  return (
+    <p className="muted month-breakdown">
+      {monthName(month)} budget <Calc of={{ ...parts, label: 'Budget' }}>{dollars(total)}</Calc>:
+      seat fees {dollars(seats)}, {scope ? 'group and service limits' : 'organization limit'}{' '}
+      {dollars(usage)}, and Claude Console limits {dollars(inConsole)}
+      {Math.abs(left) >= 1 &&
+        (left > 0
+          ? `, with ${dollars(left)} not under a limit`
+          : `. The limits are ${dollars(-left)} more than the budget`)}
+      .
+    </p>
+  );
+}

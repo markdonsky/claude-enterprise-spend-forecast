@@ -22,11 +22,34 @@ export function readmeSections(markdown) {
       continue;
     }
     if (!blocks || line.startsWith('# ')) continue;
+    const subheading = line.match(/^### (.+)/);
+    if (subheading) {
+      blocks.push({ type: 'h4', items: [subheading[1].trim()] });
+      continue;
+    }
+    // A table: its first row is the heading, and the row of dashes under it is skipped.
+    if (line.trim().startsWith('|')) {
+      const cells = line
+        .trim()
+        .replace(/^\||\|$/g, '')
+        .split('|')
+        .map((cell) => cell.trim());
+      const last = blocks.at(-1);
+      if (cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
+      if (last?.type === 'table') last.rows.push(cells);
+      else blocks.push({ type: 'table', items: [], rows: [cells] });
+      continue;
+    }
     const item = line.match(/^(\d+\.|-) (.*)/);
     const type = item ? (item[1] === '-' ? 'ul' : 'ol') : 'p';
     const last = blocks.at(-1);
+    // A list with a blank line between its items is still one list.
+    const loose = last === null && blocks.at(-2);
     if (!line.trim()) blocks.push(null);
-    else if (item && last?.type === type) last.items.push(item[2]);
+    else if (item && loose?.type === type) {
+      blocks.pop();
+      loose.items.push(item[2]);
+    } else if (item && last?.type === type) last.items.push(item[2]);
     else if (!item && last?.type === 'p') last.items[0] += ` ${line.trim()}`;
     else
       blocks.push({
