@@ -8,8 +8,8 @@ import { removedChange, restoreEdit } from '../../model/drivers.js';
 
 const shown = (amount) => (Math.abs(amount) < 0.5 ? dollars(0) : signedDollars(amount));
 
-const HISTORY_NOTE =
-  'Predicted from the last 13 months of usage. Each part is measured on top of the ones before it, so together they add up to the subtotal.';
+const historyNote = (total) =>
+  `Based on the last six months. The amounts in this list add up to ${dollars(total)}.`;
 const YOURS_NOTE =
   'How much this change adds. Changes are measured one after another, so together they add up to the subtotal.';
 
@@ -28,7 +28,7 @@ export default function Drivers({ plan, drivers, onOpen, onPlan, readOnly, title
 
       <div className="drivers-group">
         <h4>From your past usage</h4>
-        <Calc quiet of={{ lines: [], note: HISTORY_NOTE }}>
+        <Calc quiet of={{ lines: [], note: historyNote(history.total) }}>
           {shown(history.total)}
         </Calc>
         <span className="driver-action" />
@@ -44,7 +44,7 @@ export default function Drivers({ plan, drivers, onOpen, onPlan, readOnly, title
               <small>{note}</small>
             </span>
             <span>
-              <Calc quiet of={{ lines: [], note: HISTORY_NOTE }}>
+              <Calc quiet of={{ lines: [], note: historyNote(history.total) }}>
                 {shown(amount)}
               </Calc>
             </span>
