@@ -1,6 +1,8 @@
 // Creating a forecast, one question at a time: dates, people, usage, agents, then a name. Every organization
 // gets the same steps. One that already uses Claude starts from its actual usage, and a new one from estimates.
-import { forecastParts, listOf, perPerson } from '../../model/explain.js';
+import { difference, forecastParts, listOf, perPerson } from '../../model/explain.js';
+import { agentEdits, resetAgent } from '../../model/edits.js';
+import Drawer from '../drawer/Drawer.jsx';
 import Calc from '../shared/Calc.jsx';
 import { percent } from '../shared/Choose.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -366,71 +368,186 @@ function Agents({ company, plan, period, onPlan }) {
   );
 }
 
-/** A tile for each active agent, with its cost now and later. Select one to change its settings. */
+/**
+ * A tile for each active agent, with its cost by month: actual, then forecast. Select one to change it in a drawer;
+ * a changed tile says what changed, and what it does to the last month.
+ */
 function ActiveAgents({ company, plan, period, active, onPlan }) {
   const [open, setOpen] = useState(null);
   const result = useMemo(() => forecast(company, plan), [company, plan]);
   const last = plan.span[1];
+  // In order of what each cost in the latest month, so a change doesn't move its tile.
   const now = company.past.at(-1).agents;
-  const names = active.toSorted(
-    (a, b) => result.agents[b].total[last] - result.agents[a].total[last],
-  );
+  const names = active.toSorted((a, b) => (now[b]?.cost ?? 0) - (now[a]?.cost ?? 0));
+  const changed = names.filter((name) => agentEdits(company, plan, name).length);
   return (
     <>
       <p className="muted">
         Each agent continues its own recent trend. Select one to change how much work it does, what
         it costs, or its model.
       </p>
+      <p className="agent-key muted">
+        <span>
+          <i className="solid" /> Actual cost each month
+        </span>
+        <span>
+          <i className="light" /> Forecast
+        </span>
+        <span>
+          <i className="was" /> Recent trend, when you’ve changed an agent
+        </span>
+      </p>
+      {changed.length > 0 && (
+        <p className="agent-changes" role="status">
+          <b>{plural(changed.length, 'agent')} changed.</b>{' '}
+          <button
+            type="button"
+            className="link"
+            onClick={() =>
+              onPlan(changed.reduce((some, name) => resetAgent(company, some, name), plan))
+            }
+          >
+            Reset {changed.length > 1 ? 'all' : 'it'} to recent trend
+          </button>
+        </p>
+      )}
       <ul className="active-agents">
         {names.map((name) => (
-          <li key={name} className={open === name ? 'is-open' : ''}>
-            <button
-              type="button"
-              aria-expanded={open === name}
-              onClick={() => setOpen(open === name ? null : name)}
-            >
-              <Icon id={iconFor(name)} />
-              {name}
-            </button>
-            <small>
-              {monthName(company.lastActual).slice(0, 3)}{' '}
-              <Calc
-                of={() =>
-                  listOf([{ label: monthLabel(company.lastActual), value: now[name].cost }])
-                }
-              >
-                {dollars(now[name].cost)}
-              </Calc>
-              , {monthName(last).slice(0, 3)}{' '}
-              <Calc
-                of={() =>
-                  forecastParts({ company, plan, result, weights: onlyMonth(last) }).agent(name)
-                }
-              >
-                {dollars(result.agents[name].total[last])}
-              </Calc>
-            </small>
-          </li>
+          <ActiveAgent
+            key={name}
+            {...{ company, plan, result, name, last, onPlan }}
+            isOpen={open === name}
+            onOpen={() => setOpen(open === name ? null : name)}
+          />
         ))}
       </ul>
       {open && (
-        <section className="setup-item active-agent-settings" aria-label={open}>
-          <div className="row nowrap">
-            <h3>{open}</h3>
-            <button type="button" className="link" onClick={() => setOpen(null)}>
+        <Drawer
+          path={[{ title: open }]}
+          onClose={() => setOpen(null)}
+          footer={
+            <button type="button" className="button primary" onClick={() => setOpen(null)}>
               Done
             </button>
-          </div>
+          }
+        >
           <AgentSettings
             {...{ company, plan, period, onPlan }}
             name={open}
             weights={periodWeights(period)}
           />
-        </section>
+        </Drawer>
       )}
     </>
   );
 }
+
+/** One active agent: its icon and name, a small chart of its cost by month, and any change to it. */
+function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan }) {
+  const edits = agentEdits(company, plan, name);
+  const isChanged = edits.length > 0;
+  const usual = useMemo(
+    () => isChanged && forecast(company, resetAgent(company, plan, name)).agents[name].total,
+    [company, plan, name, isChanged],
+  );
+  const { past, lastActual, history } = company;
+  const first = lastActual - past.length + 1;
+  const months = Array.from(
+    { length: last - (lastActual - history) + 1 },
+    (_, i) => lastActual - history + i,
+  );
+  const amountIn = (month) =>
+    month <= lastActual
+      ? (past[month - first].agents[name]?.cost ?? 0)
+      : result.agents[name].total[month];
+  const later = result.agents[name].total[last];
+  const highest = Math.max(
+    ...months.map(amountIn),
+    ...(usual ? months.filter((m) => m > lastActual).map((m) => usual[m]) : []),
+    1,
+  );
+  const height = (amount) => Math.max(1, (amount / highest) * 32);
+  const what = edits.map(({ title }) => title.replace(`${name}: `, ''));
+  return (
+    <li className={[isOpen && 'is-open', isChanged && 'is-changed'].filter(Boolean).join(' ')}>
+      <button type="button" aria-expanded={isOpen} onClick={onOpen}>
+        <span className="agent-icon">
+          <Icon id={iconFor(name)} />
+        </span>
+        <span className="agent-name">{name}</span>
+      </button>
+      <svg
+        className="agent-spark"
+        viewBox={`0 0 ${months.length * 10} 34`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {months.map((month, i) => (
+          <g key={month}>
+            {usual && month > lastActual && (
+              <rect
+                className="was"
+                x={i * 10 + 1}
+                width={8}
+                y={34 - height(usual[month])}
+                height={height(usual[month])}
+              />
+            )}
+            <rect
+              className={month > lastActual ? 'is-forecast' : ''}
+              x={i * 10 + 1}
+              width={8}
+              y={34 - height(amountIn(month))}
+              height={height(amountIn(month))}
+            />
+          </g>
+        ))}
+      </svg>
+      <div className="agent-stats">
+        <span>
+          <small>{monthName(lastActual)}</small>
+          <Calc of={() => listOf([{ label: monthLabel(lastActual), value: amountIn(lastActual) }])}>
+            {dollars(amountIn(lastActual))}
+          </Calc>
+        </span>
+        <span>
+          <small>{monthName(last)}</small>
+          <Calc
+            of={() =>
+              forecastParts({ company, plan, result, weights: onlyMonth(last) }).agent(name)
+            }
+          >
+            {dollars(later)}
+          </Calc>
+        </span>
+      </div>
+      {isChanged && (
+        <div className="agent-change">
+          <p>
+            <span className="changed-tag">Changed</span> {what[0]}
+            {what.length > 1 && `, and ${plural(what.length - 1, 'more change')}`}
+          </p>
+          <p>
+            <Calc
+              of={difference(`${monthName(last)}, changed`, later, 'Recent trend', usual[last])}
+            >
+              {dollars(Math.abs(later - usual[last]))}
+            </Calc>{' '}
+            {later >= usual[last] ? 'more' : 'less'} in {monthName(last)} than the recent trend.{' '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => onPlan(resetAgent(company, plan, name))}
+            >
+              Reset
+            </button>
+          </p>
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** Weights for one month only, so a total is that month's amount. */
 const onlyMonth = (month) => periodWeights({ from: month, to: month });
 

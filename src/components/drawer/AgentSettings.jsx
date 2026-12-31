@@ -100,6 +100,22 @@ export default function AgentSettings({ company, plan, period, weights, name, on
         .slice(plan.span[0] + 12)
         .reduce((total, { agents }) => total + (agents[name]?.cost ?? 0), 0);
   const source = costSource(company, plan, name);
+  /** What one item costs on each model: the same usage, at that model's price. */
+  const costOn = (model) => agentCost(company, setAgentModel(company, plan, name, model), name);
+  const modelParts = (model) => ({
+    lines: [
+      {
+        label: `Cost per ${item} on ${MODELS[info.model].short}`,
+        value: dollarsAndCents(costOn(info.model)),
+      },
+      {
+        label: `× ${MODELS[model].short} ÷ ${MODELS[info.model].short} price per million input tokens`,
+        value: `$${MODELS[model].inputPrice} ÷ $${MODELS[info.model].inputPrice}`,
+      },
+    ],
+    label: `Cost per ${item} on ${MODELS[model].short}`,
+    result: dollarsAndCents(costOn(model)),
+  });
   const trendData = !isNew && { ...agentTrendRecord(company, name), items };
   const setVolume = (value) => onPlan(setWork(plan, name, value));
   /** The work in each month of the recent trend, which the number on the button averages. */
@@ -217,6 +233,62 @@ export default function AgentSettings({ company, plan, period, weights, name, on
           }
         />
       )}
+      {!isNew && info.model != null && (
+        <div className="choose" role="group" aria-label="Model">
+          <p aria-hidden="true">Model</p>
+          <div className="model-list">
+            {MODELS.map(({ short, tags }, i) => {
+              const isChosen = i === (plan.agentModels[name] ?? info.model);
+              const change = costOn(i) / costOn(info.model) - 1;
+              return (
+                <button
+                  key={short}
+                  type="button"
+                  aria-pressed={isChosen}
+                  onClick={() => onPlan(setAgentModel(company, plan, name, i))}
+                >
+                  <span className="model-name">
+                    <b>{short}</b>
+                    {i === info.model && <span className="model-now">Now</span>}
+                    <small>{tags[0]}</small>
+                  </span>
+                  <span className="model-cost">
+                    <Calc quiet of={() => modelParts(i)}>
+                      {dollarsAndCents(costOn(i))}
+                    </Calc>
+                    <small>
+                      {i === info.model
+                        ? `per ${item}`
+                        : `${Math.round(Math.abs(change) * 100).toLocaleString('en-US')}% ${change < 0 ? 'less' : 'more'}`}
+                    </small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="muted">
+            Cost per {item} on each model, from its price per million input tokens.
+          </p>
+          {plan.agentModels[name] != null && (
+            <>
+              <ModelNote />
+              {MODELS[plan.agentModels[name]].short === 'Haiku' && (
+                <p className="muted">
+                  Haiku costs five times more for prompts over 100,000 tokens, so this is the lowest
+                  it could cost.
+                </p>
+              )}
+              <button
+                type="button"
+                className="link"
+                onClick={() => onPlan(setAgentModel(company, plan, name, info.model))}
+              >
+                Reset to {MODELS[info.model].short}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <CostQuestion {...{ company, plan, name, onPlan }} />
       {!isNew && (
         <ChooseOrEnter
@@ -246,6 +318,17 @@ export default function AgentSettings({ company, plan, period, weights, name, on
           }
         />
       )}
+      {!isNew && isRepriced && (
+        <div className="agent-dates">
+          <ChangeDates
+            span={span}
+            from={changeMonths[0]}
+            to={changeMonths[1]}
+            onChange={({ from, to }) => onPlan(setAgentDates(company, plan, name, [from, to]))}
+          />
+          <p className="muted">The new cost applies to {rangeLabel(...changeMonths)}.</p>
+        </div>
+      )}
       <button
         type="button"
         className="link more-options"
@@ -267,35 +350,6 @@ export default function AgentSettings({ company, plan, period, weights, name, on
               onChange={(value) => onPlan(setMaxWork(plan, name, value))}
             />
           </label>
-          {info.model != null && (
-            <label className="stacked">
-              Model
-              <select
-                value={plan.agentModels[name] ?? info.model}
-                onChange={(event) =>
-                  onPlan(setAgentModel(company, plan, name, Number(event.target.value)))
-                }
-              >
-                {MODELS.map(({ short }, i) => (
-                  <option key={short} value={i}>
-                    {short}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {plan.agentModels[name] != null && <ModelNote />}
-          {!isNew && isRepriced && (
-            <div className="agent-dates">
-              <ChangeDates
-                span={span}
-                from={changeMonths[0]}
-                to={changeMonths[1]}
-                onChange={({ from, to }) => onPlan(setAgentDates(company, plan, name, [from, to]))}
-              />
-              <p className="muted">The new cost applies to {rangeLabel(...changeMonths)}.</p>
-            </div>
-          )}
           {isNew && teams.length > 0 && (
             <label className="stacked">
               Group

@@ -161,3 +161,19 @@ export function listEdits(company, plan) {
   }
   return edits;
 }
+
+/** Every change to one active agent, as text, with a way to undo each. */
+export const agentEdits = (company, plan, name) =>
+  listEdits(company, plan).filter(
+    ({ id, row }) => row?.view === 'agent' && row.name === name && !id.startsWith('new '),
+  );
+
+/** The plan with one active agent back on its recent trend: every change to it undone. */
+export function resetAgent(company, plan, name) {
+  let reset = plan;
+  for (let edits = agentEdits(company, reset, name); edits.length;) {
+    reset = edits[0].undo;
+    edits = agentEdits(company, reset, name);
+  }
+  return reset;
+}

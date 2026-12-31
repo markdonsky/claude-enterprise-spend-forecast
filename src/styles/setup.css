@@ -135,31 +135,42 @@
   margin-top: 14px;
 }
 
-/* Active agents: a small tile for each, with its cost now and later. */
+/* Active agents: a tile for each, with a small chart of its cost by month. Agents are orange, as in every chart. */
 .active-agents {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  align-items: start;
+  gap: 10px;
   margin: 12px 0 4px;
   padding: 0;
   list-style: none;
 }
 .active-agents li {
-  padding: 10px 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
   border: 1px solid var(--rule);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
 }
-.active-agents li:hover,
-.active-agents li.is-open {
+.active-agents li:hover {
   border-color: var(--control);
 }
-.active-agents li.is-open {
-  box-shadow: inset 0 0 0 1px var(--control);
+.active-agents li.is-changed {
+  border-color: #d97757;
+  background: color-mix(in srgb, #d97757 7%, var(--surface));
 }
-.active-agents button {
-  display: block;
-  width: 100%;
+.active-agents li.is-open {
+  box-shadow: inset 0 0 0 1px #d97757;
+  border-color: #d97757;
+}
+/* The whole tile opens the drawer, and its numbers still show how they're worked out. */
+.active-agents li > button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
   padding: 0;
   border: 0;
   background: none;
@@ -169,36 +180,98 @@
   text-align: left;
   cursor: pointer;
 }
-.active-agents button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.active-agents svg {
-  flex: none;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  width: 20px;
-  height: 20px;
-}
-.active-agents small {
-  display: block;
-  margin-top: 2px;
-  padding-left: 28px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.active-agent-settings {
-  margin-top: 12px;
-  padding: 16px;
-  border: 1px solid var(--rule);
+.active-agents li > button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: 12px;
 }
-.active-agent-settings .row {
-  justify-content: space-between;
+.active-agents .calc,
+.active-agents li .link {
+  position: relative;
+  z-index: 1;
+}
+.agent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #d97757 18%, transparent);
+}
+.agent-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: light-dark(#a04a2c, #e9967a);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.changed-tag {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #d97757;
+  color: #1f1e1d;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.agent-spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+}
+.agent-spark rect {
+  fill: #d97757;
+}
+.agent-spark rect.is-forecast {
+  fill: color-mix(in srgb, #d97757 50%, transparent);
+}
+.agent-spark rect.was {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+.agent-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 14px;
+}
+.agent-stats small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.agent-change {
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, #d97757 40%, transparent);
+  font-size: 13px;
+}
+.agent-change p {
+  margin: 0;
+}
+.agent-change p + p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.agent-changes {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #d97757;
+  background: color-mix(in srgb, #d97757 8%, transparent);
 }
 
 /* New agents in the setup steps: smaller tiles, so active agents come first. */
@@ -227,9 +300,120 @@
 @media (max-width: 640px) {
   .active-agents,
   .compact-tiles .agent-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-stats {
+    grid-row: 2;
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 .agent-settings .growth-slider {
   margin: 0 0 20px;
+}
+.compact-tiles .agent-card {
+  align-content: start;
+  align-items: start;
+}
+.compact-tiles .agent-card svg {
+  margin-top: -1px;
+}
+.compact-tiles .agent-card small {
+  margin-top: 2px;
+}
+
+.agent-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+.agent-key {
+  column-gap: 16px;
+}
+.agent-key span {
+  white-space: nowrap;
+}
+.agent-key i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: #d97757;
+}
+.agent-key i.light {
+  background: color-mix(in srgb, #d97757 50%, transparent);
+}
+.agent-key i.was {
+  border: 1px dashed var(--muted);
+  background: none;
+}
+@media (max-width: 640px) {
+  .active-agents li {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    align-items: end;
+  }
+  .active-agents li > button,
+  .agent-change {
+    grid-column: 1 / -1;
+  }
+  .agent-spark {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+
+/* Which model an agent runs on: one row per model, with its cost per item. */
+.model-list {
+  display: grid;
+  gap: 6px;
+}
+.model-list button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.model-list button:hover {
+  border-color: var(--control);
+}
+.model-list button[aria-pressed='true'] {
+  border-color: #d97757;
+  box-shadow: inset 0 0 0 1px #d97757;
+  background: color-mix(in srgb, #d97757 7%, var(--surface));
+}
+.model-name small,
+.model-cost small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.model-now {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.model-cost {
+  text-align: right;
+  white-space: nowrap;
+}
+.model-list + p {
+  margin-top: 10px;
 }
