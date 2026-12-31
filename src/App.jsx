@@ -71,9 +71,28 @@ const startingPoint = () => ({
 });
 const isCurrent = (saved) => saved?.version === STATE_VERSION;
 
+/**
+ * Opening the page again starts on the list of forecasts, with every forecast and change kept. A new forecast
+ * that wasn't finished is left out. Only a reload for a new version, which passes `saved`, returns to the same screen.
+ */
+const toList = (stored) => ({
+  ...stored,
+  organizations: Object.fromEntries(
+    Object.entries(stored.organizations).map(([id, organization]) => [
+      id,
+      { ...organization, activeId: null, setup: null, openAt: null, tab: 'forecast' },
+    ]),
+  ),
+});
+
 /** Keeps both sample organizations, with everything someone did in them, and saves them in the browser. */
 export default function App({ saved }) {
-  const [all, setAll] = useState(() => [saved, readStored()].find(isCurrent) ?? startingPoint());
+  const [all, setAll] = useState(
+    () =>
+      (isCurrent(saved) && saved) ||
+      (isCurrent(readStored()) && toList(readStored())) ||
+      startingPoint(),
+  );
   const latest = useRef(null);
   latest.current = all;
   useEffect(() => window.claude?.hot?.snapshot?.(() => latest.current), []);
