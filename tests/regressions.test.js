@@ -7,7 +7,7 @@ import { axisDollars, dollarLabels } from '../src/lib/format.js';
 import { sum } from '../src/lib/math.js';
 import { typicalUse } from '../src/model/breakdown.js';
 import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
-import { removedChange, restoreEdit } from '../src/model/drivers.js';
+import { changesSoFar, removedChange, restoreEdit } from '../src/model/drivers.js';
 import { listEdits } from '../src/model/edits.js';
 import { forecast } from '../src/model/forecast.js';
 import { STARTING_PLAN, approvedForecast } from '../src/model/forecasts.js';
@@ -17,7 +17,7 @@ import { forecastRange } from '../src/model/range.js';
 import { readChanges } from '../src/model/readChanges.js';
 import { SPEND_GOAL } from '../src/model/readExpected.js';
 import { firstPlan } from '../src/model/rollout.js';
-import { periodFrom, periodWeights } from '../src/model/time.js';
+import { periodFrom, periodWeights, totalFor } from '../src/model/time.js';
 import { trackBudget } from '../src/model/tracking.js';
 
 const company = companyFor('february');
@@ -164,6 +164,31 @@ describe('removing a change', () => {
     expect(removed.title).toBeTruthy();
     const restored = restoreEdit(removed.after, removed.before, removed.after);
     expect(forecast(company, restored).total).toEqual(forecast(company, plan).total);
+  });
+});
+
+describe('a new customer’s changes', () => {
+  const weights = periodWeights(firstQuarter);
+  const total = (plan) => totalFor(forecast(NEW_CUSTOMER, plan).total, weights);
+  const haiku = setShares(NEW_CUSTOMER, small, 'Developers', 'models', [0, 0, 0, 100]);
+  const { items } = readChanges('Add 5 Developers in February', NEW_CUSTOMER, haiku);
+  const plan = { ...haiku, expected: items };
+
+  it('lists none for a forecast nobody has changed, or for anyone with past usage', () => {
+    expect(changesSoFar(NEW_CUSTOMER, small, weights)).toEqual({ rows: [], total: 0 });
+    expect(changesSoFar(company, q2, periodWeights(periodFrom(3, 3)))).toBeNull();
+  });
+  it('lists each change, and they add up to the difference in the forecast', () => {
+    const changes = changesSoFar(NEW_CUSTOMER, plan, weights);
+    expect(changes.rows.map(({ type }) => type).sort()).toEqual(['Models', 'New people']);
+    expect(changes.total).toBeCloseTo(total(plan) - total(small), 6);
+  });
+  it('can remove each one and add it back', () => {
+    for (const row of changesSoFar(NEW_CUSTOMER, plan, weights).rows) {
+      const { before, after } = removedChange(plan, row);
+      expect(total(after)).not.toBeCloseTo(total(plan), 0);
+      expect(total(restoreEdit(after, before, after))).toBeCloseTo(total(plan), 6);
+    }
   });
 });
 

@@ -205,19 +205,20 @@ export function structure(company, plan, { id, title, item, undo }) {
       when,
     };
   }
-  return { type: 'Change', change: title, when: '' };
+  return { type: id.startsWith('models ') ? 'Models' : 'Change', change: title, when: '' };
 }
 
 /**
  * The changes someone added, undone one at a time, newest plan first: { steps: [{ edit, months }], without, rest }.
+ * `picks` says which changes to include.
  * Each step's months are what that change adds in each month, measured on top of the changes after it, so the steps
  * add up to the whole difference. `without` is the plan with none of them, and `rest` its forecast.
  */
-function additions(company, plan) {
+function additions(company, plan, picks = isAddition) {
   const steps = [];
   let without = plan;
   let before = forecast(company, plan);
-  for (const edit of listEdits(company, plan).filter(isAddition)) {
+  for (const edit of listEdits(company, plan).filter(picks)) {
     const next = undoEdits(company, without, [edit.id]);
     const after = forecast(company, next);
     steps.push({ edit, months: before.total.map((value, month) => value - after.total[month]) });
@@ -225,6 +226,21 @@ function additions(company, plan) {
     before = after;
   }
   return { steps, without, rest: before };
+}
+
+/**
+ * Every change to a new customer's forecast since it was made, and what each one adds: { rows, total }. There's no past
+ * usage to adjust, so a change of model or usage is listed like any other. Null for anyone with past usage, who sees
+ * growthDrivers instead.
+ */
+export function changesSoFar(company, plan, weights) {
+  if (!company.isNew) return null;
+  const rows = additions(company, plan, () => true).steps.map(({ edit, months }) => ({
+    ...edit,
+    ...structure(company, plan, edit),
+    amount: totalFor(months, weights),
+  }));
+  return { rows, total: sum(rows.map(({ amount }) => amount)) };
 }
 
 /**

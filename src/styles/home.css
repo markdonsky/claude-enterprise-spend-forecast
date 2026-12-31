@@ -625,11 +625,8 @@ main > .back {
   color: var(--ink);
 }
 .tab-status {
-  overflow: hidden;
   font-size: 16px;
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .tab-status.waiting {
   color: var(--muted);
@@ -646,7 +643,6 @@ main > .back {
   }
   .tab-status {
     font-size: 13px;
-    white-space: normal;
   }
 }
 .nothing-yet p {

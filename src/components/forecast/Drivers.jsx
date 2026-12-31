@@ -15,29 +15,8 @@ const YOURS_NOTE =
   'How much this change adds. Changes are measured one after another, so together they add up to the subtotal.';
 
 export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOnly, title }) {
-  const [removed, setRemoved] = useState([]); // [{ id, title, before, after }]
   if (!drivers) return null;
   const { history, yours, total } = drivers;
-  const remove = (edit) => {
-    setRemoved([...removed.filter(({ id }) => id !== edit.id), removedChange(plan, edit)]);
-    onPlan(edit.undo);
-  };
-  const addBack = ({ id, before, after }) => {
-    setRemoved(removed.filter((item) => item.id !== id));
-    onPlan(restoreEdit(plan, before, after));
-  };
-  // Once a change is back, by Add back or by adding it again, it isn't listed as removed.
-  const gone = removed.filter(({ id }) => !yours.rows.some((row) => row.id === id));
-  const openChange = ({ row, item }) =>
-    onOpen(
-      row ?? {
-        view: 'change',
-        kind: item.add != null ? 'add' : undefined,
-        title: 'Edit change',
-        item,
-        key: `edit ${item.id}`,
-      },
-    );
   return (
     <section className="drivers num" aria-labelledby="drivers-title">
       <div className="drivers-head">
@@ -82,6 +61,47 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOn
         </div>
       ))}
 
+      <YourChanges {...{ plan, yours, onOpen, onPlan, readOnly }} />
+    </section>
+  );
+}
+
+/** For a new customer, who has no past usage to explain: only the changes, once there's one to show. */
+export function ChangesSoFar({ plan, changes, onOpen, onPlan }) {
+  return (
+    changes && (
+      <section className="drivers num" aria-label="Your changes">
+        <YourChanges {...{ plan, onOpen, onPlan }} yours={changes} hideEmpty />
+      </section>
+    )
+  );
+}
+
+function YourChanges({ plan, yours, onOpen, onPlan, readOnly, hideEmpty }) {
+  const [removed, setRemoved] = useState([]); // [{ id, title, before, after }]
+  const remove = (edit) => {
+    setRemoved([...removed.filter(({ id }) => id !== edit.id), removedChange(plan, edit)]);
+    onPlan(edit.undo);
+  };
+  const addBack = ({ id, before, after }) => {
+    setRemoved(removed.filter((item) => item.id !== id));
+    onPlan(restoreEdit(plan, before, after));
+  };
+  // Once a change is back, by Add back or by adding it again, it isn't listed as removed.
+  const gone = removed.filter(({ id }) => !yours.rows.some((row) => row.id === id));
+  const openChange = ({ row, item }) =>
+    onOpen(
+      row ?? {
+        view: 'change',
+        kind: item.add != null ? 'add' : undefined,
+        title: 'Edit change',
+        item,
+        key: `edit ${item.id}`,
+      },
+    );
+  if (hideEmpty && !yours.rows.length && !gone.length) return null;
+  return (
+    <>
       <div className="drivers-group">
         <h4>Your changes</h4>
         <Calc quiet of={{ lines: [], note: YOURS_NOTE }}>
@@ -147,7 +167,7 @@ export default function Drivers({ company, plan, drivers, onOpen, onPlan, readOn
           </button>
         </div>
       ))}
-    </section>
+    </>
   );
 }
 

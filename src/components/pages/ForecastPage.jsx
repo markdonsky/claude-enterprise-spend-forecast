@@ -6,8 +6,8 @@ import { EVERYONE } from '../../model/constants.js';
 import { withPeriod } from '../../model/forecasts.js';
 import { monthLabel, periodLabel, todayFor } from '../../model/time.js';
 import BudgetLine from '../forecast/BudgetLine.jsx';
-import Drivers from '../forecast/Drivers.jsx';
-import { growthDrivers, monthReasons } from '../../model/drivers.js';
+import Drivers, { ChangesSoFar } from '../forecast/Drivers.jsx';
+import { changesSoFar, growthDrivers, monthReasons } from '../../model/drivers.js';
 import Calculation from '../forecast/Calculation.jsx';
 import ForecastHeadline from '../forecast/ForecastHeadline.jsx';
 import ItemDrawer from '../drawer/ItemDrawer.jsx';
@@ -47,6 +47,7 @@ export default function ForecastPage({
     () => growthDrivers(company, plan, view.result, view.weights),
     [company, plan, view],
   );
+  const changes = useMemo(() => changesSoFar(company, plan, view.weights), [company, plan, view]);
   const reasons = useMemo(() => monthReasons(company, plan, view.result), [company, plan, view]);
   const close = () => {
     open(null);
@@ -84,6 +85,7 @@ export default function ForecastPage({
             : `Includes actual usage through ${monthLabel(company.lastActual)}.`}
         </p>
         <Drivers company={company} plan={plan} drivers={drivers} onOpen={open} onPlan={setPlan} />
+        <ChangesSoFar {...{ plan, changes }} onOpen={open} onPlan={setPlan} />
         <div className="forecast-actions">
           <button type="button" className="button primary" onClick={() => open({ view: 'add' })}>
             Add a change
