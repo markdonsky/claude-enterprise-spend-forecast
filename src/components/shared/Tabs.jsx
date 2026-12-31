@@ -3,9 +3,14 @@
 import { dollars } from '../../lib/format.js';
 import { stageOf } from '../../model/forecasts.js';
 import { monthName } from '../../model/time.js';
+import { trackBudget } from '../../model/tracking.js';
 
 /** [{ id, title, status, isOver }] for a forecast, its budget, and tracking. */
-export function tabStatus({ company, active, forecast }) {
+export function tabStatus({ company, active, forecast: estimate, result }) {
+  // A finished period shows what was actually spent, as the list of forecasts does.
+  const forecast = active.isPast
+    ? trackBudget({ company, budget: active.budget, result }, 'months').total
+    : estimate;
   const approved = active.status === 'approved' && active.budget;
   const stage = stageOf(company, active);
   const gap = approved ? forecast - approved.amount : 0;

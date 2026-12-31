@@ -12,7 +12,8 @@ import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
 import { changesByRow, changesSoFar, removedChange, restoreEdit } from '../src/model/drivers.js';
 import { listEdits } from '../src/model/edits.js';
 import { forecast } from '../src/model/forecast.js';
-import { STARTING_PLAN, approvedForecast } from '../src/model/forecasts.js';
+import { STARTING_PLAN, approvedForecast, pastForecast } from '../src/model/forecasts.js';
+import { tabStatus } from '../src/components/shared/Tabs.jsx';
 import { modelEffect, setShares } from '../src/model/mix.js';
 import { addUsers } from '../src/model/people.js';
 import { forecastRange } from '../src/model/range.js';
@@ -298,4 +299,12 @@ describe('what if a group or agent goes over plan', () => {
     const extra = sum(bars.map(({ after, before }) => after - before));
     expect(allOverPlan(NEW_CUSTOMER, plan, weights) - estimate).toBeCloseTo(extra, 0);
   });
+});
+
+it('shows what a finished period actually spent in its summary cards', () => {
+  const company = companyFor('february');
+  const past = pastForecast(company);
+  const [spent, , track] = tabStatus({ company, active: past, forecast: 1, result: undefined });
+  expect(spent.status).toBe('$1,414,630 spent');
+  expect(track.status).toBe('$229,630 over');
 });

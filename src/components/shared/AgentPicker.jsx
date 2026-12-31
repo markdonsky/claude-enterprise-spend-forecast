@@ -1,5 +1,21 @@
 // The agents someone can choose, each as a tile.
-import { KINDS_OF_AGENTS } from '../../data/agentCatalog.js';
+import { AGENT_TYPES, KINDS_OF_AGENTS } from '../../data/agentCatalog.js';
+import { AGENTS } from '../../data/agents.js';
+
+// An active agent that isn't in the catalog gets its department's icon.
+const BY_DEPARTMENT = {
+  Engineering: 'code',
+  'Customer Support': 'support',
+  Finance: 'invoices',
+  Sales: 'sales',
+  Marketing: 'marketing',
+  Operations: 'operations',
+};
+/** The icon for any agent, by its name. */
+export const iconFor = (name) =>
+  AGENT_TYPES.find((type) => type.name === name)?.id ??
+  BY_DEPARTMENT[AGENTS[name]?.department] ??
+  'other';
 
 const ICONS = {
   support:
@@ -12,9 +28,10 @@ const ICONS = {
   outreach: 'M3.5 6h17v12h-17zM3.5 7l8.5 6 8.5-6',
   contracts: 'M6 3h9l4 4v14H6zM15 3v4h4M9.5 15l2 2 4-4.5',
   data: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+  operations: 'M9 3.5h6v3H9zM7.5 5H5.5v16h13V5h-2M9 12h6M9 16h4',
   other: 'M12 5v14M5 12h14',
 };
-const Icon = ({ id }) => (
+export const Icon = ({ id }) => (
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
     <path d={ICONS[id]} />
   </svg>

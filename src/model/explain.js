@@ -366,6 +366,21 @@ export function agentRange([low, high], spend, result) {
   };
 }
 
+// ----- tracking each group, agent, and department
+
+/** A group's or agent's months: actual for the finished ones, forecast for the rest. */
+export const trackedMonths = (byMonth, isActualOnly = false) =>
+  sumOf(
+    byMonth
+      .filter(({ isActual }) => isActual || !isActualOnly)
+      .map(({ month, amount, isActual }) =>
+        line(isActual ? monthName(month) : `${monthName(month)} (forecast)`, amount),
+      ),
+  );
+
+/** A department's groups and agents, each with its amount. */
+export const membersOf = (rows, field) => listOf(rows.map((row) => line(row.name, row[field])));
+
 // ----- budgets
 
 export const budgetSum = ({ amount, forecast }, note) =>

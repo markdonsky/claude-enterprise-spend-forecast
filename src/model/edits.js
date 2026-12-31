@@ -4,7 +4,7 @@ import { TYPICAL_USE } from '../data/newCustomer.js';
 import { count, dollarsAndCents, plural } from '../lib/format.js';
 import { EVERYONE, MODELS } from './constants.js';
 import { removeExpected } from './expected.js';
-import { setGrowth } from './growth.js';
+import { growthName, setGrowth } from './growth.js';
 import {
   agentInfo,
   clearWork,
@@ -22,7 +22,9 @@ const percent = (value) => `${value < 0 ? '−' : ''}${count(Math.abs(value) * 1
 
 const growthLabel = ({ growth, rates }, kind) => {
   if (rates?.[kind]) return `${percent(rates[kind])} growth per month`;
-  return growth[kind] ? 'custom growth' : 'no growth';
+  if (!growth[kind]) return 'no growth';
+  const name = growthName(growth[kind]);
+  return name ? `${name.toLowerCase()} growth` : 'custom growth';
 };
 
 /** What a change to a group's models is, in words. */

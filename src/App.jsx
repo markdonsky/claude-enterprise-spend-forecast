@@ -351,7 +351,12 @@ function Organization({ state, setState }) {
           <Tabs
             tab={tab}
             onTab={onTab}
-            tabs={tabStatus({ company, active, forecast: view.range.estimate })}
+            tabs={tabStatus({
+              company,
+              active,
+              forecast: view.range.estimate,
+              result: view.result,
+            })}
           />
         )}
         {open && isPast && tab === 'forecast' && <PastPage key={active.id} {...page} />}

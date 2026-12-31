@@ -14,7 +14,7 @@ import {
 import { listChanges } from '../src/model/changes.js';
 import { EVERYONE } from '../src/model/constants.js';
 import { forecast } from '../src/model/forecast.js';
-import { STARTING_PLAN, approvedForecast } from '../src/model/forecasts.js';
+import { STARTING_PLAN, approvedForecast, pastForecast } from '../src/model/forecasts.js';
 import { EMPTY_PLAN } from '../src/model/plan.js';
 import {
   addNewAgent,
@@ -29,7 +29,7 @@ import {
 import { addUsers } from '../src/model/people.js';
 import { budgetChoices, forecastRange } from '../src/model/range.js';
 import { periodWeights } from '../src/model/time.js';
-import { spentByMonth, trackBudget } from '../src/model/tracking.js';
+import { spentByMonth, trackBudget, trackParts } from '../src/model/tracking.js';
 
 const before = getCompany('small');
 const now = getCompany('february');
@@ -221,5 +221,26 @@ describe('unspent budget', () => {
   });
   it('lowers the months left when spend is over, as before', () => {
     expect(adjustBudget(budget, spent, result).monthly).toEqual(carryOver(budget, spent).monthly);
+  });
+});
+
+describe('tracking each group and agent', () => {
+  const add = (rows, field) => sum(rows.map((row) => row[field]));
+  it('adds up to the quarter’s budget, actual spend, and where it’s heading', () => {
+    const rows = trackParts({ company: now, budget, result });
+    const tracked = trackBudget({ company: now, budget, result });
+    expect(add(rows, 'budget')).toBeCloseTo(budget.amount, 0);
+    expect(add(rows, 'actual')).toBeCloseTo(tracked.spent, 0);
+    expect(add(rows, 'projected')).toBeCloseTo(tracked.total, 0);
+  });
+  it('adds up for a finished year too, including agents that started after its budget', () => {
+    const { budget: year } = pastForecast(now);
+    const rows = trackParts({ company: now, budget: year });
+    expect(add(rows, 'budget')).toBeCloseTo(year.amount, 0);
+    expect(add(rows, 'projected')).toBeCloseTo(
+      trackBudget({ company: now, budget: year }).total,
+      0,
+    );
+    expect(rows.some(({ hasBudget }) => !hasBudget)).toBe(true);
   });
 });

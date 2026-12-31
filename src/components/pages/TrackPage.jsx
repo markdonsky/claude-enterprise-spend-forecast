@@ -1,20 +1,13 @@
-// Actual spend against the approved budget: where it's heading, then each month. Before there's anything to
-// track, it says what has to happen first.
-import {
-  budgetParts,
-  budgetSum,
-  difference as less,
-  forecastParts,
-  listOf,
-  monthRows,
-} from '../../model/explain.js';
+// Actual spend against the budget: where it's heading and why, each month, then where the difference comes from.
+// Before there's anything to track, it says what has to happen first.
+import { budgetSum, difference as less, monthRows } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
 import { dollars } from '../../lib/format.js';
 import { sum } from '../../lib/math.js';
 import { monthName, rangeLabel } from '../../model/time.js';
-import { pastRows, trackedRows } from '../../model/breakdown.js';
-import { trackBudget } from '../../model/tracking.js';
+import { trackBudget, trackParts } from '../../model/tracking.js';
+import TrackTable from '../track/TrackTable.jsx';
 import BudgetProgress from '../forecast/BudgetProgress.jsx';
 import SpendChart from '../forecast/SpendChart.jsx';
 import CopyChart from '../shared/CopyChart.jsx';
@@ -73,31 +66,29 @@ export default function TrackPage({
     );
   return (
     <>
-      <Heading {...{ budget, tracked }} />
-      <ByType
-        rows={
-          isPast
-            ? pastRows(company, budget)
-                .flatMap(({ rows }) => rows)
-                .map((row) => ({
-                  ...row,
-                  parts: listOf(
-                    row.items.map(({ name, amount }) => ({ label: name, value: amount })),
-                  ),
-                }))
-            : trackedRows({ company, plan, result, weights: view.weights, budget }).map((row) => ({
-                ...row,
-                parts: forecastParts({ company, plan, result, weights: view.weights })[row.id],
-              }))
-        }
-        budgetOf={(id) => budgetParts(budget).type(id, company)}
-        isFinal={isPast}
-      />
+      <Heading {...{ budget, tracked, company, result }} />
+      {!isPast && (
+        <section className="card" aria-label="Monthly spend">
+          <SpendChart
+            company={company}
+            period={active.period}
+            result={view.result}
+            usual={view.usual}
+            range={view.range}
+            budgets={[budget]}
+          />
+        </section>
+      )}
       <BudgetProgress
         {...{ company, active }}
         view={isPast ? undefined : view}
         onCarry={(carries) => updateActive({ carries })}
         {...{ onLimits, onTab, onPlanBusy }}
+      />
+      <TrackTable
+        {...{ company, budget, result }}
+        isPartway={tracked.isPartway}
+        periods={tracked.periods}
       />
     </>
   );
@@ -111,7 +102,7 @@ const Nothing = ({ children }) => (
 );
 
 /** Where spend is likely to end up: what's been spent, then the rest of the forecast, against the budget. */
-function Heading({ budget, tracked: { total, rows, isPartway } }) {
+function Heading({ budget, tracked: { total, rows, isPartway }, company, result }) {
   const spent = rows.filter(({ isActual }) => isActual).reduce((sum, { spend }) => sum + spend, 0);
   const gap = total - budget.amount;
   const widest = Math.max(total, budget.amount);
@@ -141,10 +132,11 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
           <span className="muted">{rangeLabel(budget.from, budget.to)}</span>
         </h2>
         <p className={gap > 0.5 ? 'big over' : 'big'}>
-          <Calc of={less(isPartway ? 'Expected spend' : 'Spend', total, 'Budget', budget.amount)}>
+          <Calc of={less(isPartway ? 'Projected' : 'Actual', total, 'Budget', budget.amount)}>
             {difference}
           </Calc>
         </p>
+        <MainReason {...{ budget, company, result, isPartway, gap }} />
         <div className="track-bar" aria-hidden="true">
           {pieces.map(({ key, className, value }) => (
             <i key={key} className={className} style={{ width: share(value) }} />
@@ -155,7 +147,7 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
           <div>
             <dt>
               <i aria-hidden="true" />
-              {isPartway ? 'Actual spend so far' : 'Actual spend'}
+              {isPartway ? 'Actual so far' : 'Actual'}
             </dt>
             <dd>
               <Calc of={() => monthRows(rows.filter(({ isActual }) => isActual))}>
@@ -183,9 +175,7 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
                 Over budget
               </dt>
               <dd>
-                <Calc
-                  of={less(isPartway ? 'Expected spend' : 'Spend', total, 'Budget', budget.amount)}
-                >
+                <Calc of={less(isPartway ? 'Projected' : 'Actual', total, 'Budget', budget.amount)}>
                   {dollars(gap)}
                 </Calc>
               </dd>
@@ -194,7 +184,7 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
           <div>
             <dt>
               <i className="mark" aria-hidden="true" />
-              Approved budget
+              Budget
             </dt>
             <dd>
               <Calc of={budgetSum(budget)}>{dollars(budget.amount)}</Calc>
@@ -206,61 +196,39 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
   );
 }
 
-/** The same comparison for seats, usage, and agents. */
-function ByType({ rows, budgetOf, isFinal }) {
-  const add = (field) => sum(rows.map((row) => row[field]));
-  const total = { id: 'total', title: 'Total', budget: add('budget'), amount: add('amount') };
-  const each = (field) => listOf(rows.map((row) => ({ label: row.title, value: row[field] })));
+/**
+ * The one group or agent that explains the most, such as “Issue resolution is heading $54,508 over its own budget.”
+ * It's the same amount as its row in the table below.
+ */
+function MainReason({ budget, company, result, isPartway, gap }) {
+  if (Math.abs(gap) < 0.5) return null;
+  const isOver = gap > 0;
+  const rows = trackParts({ company, budget, result }).map((row) => ({
+    ...row,
+    gap: row.projected - row.budget,
+  }));
+  const main = rows.toSorted((a, b) => (isOver ? b.gap - a.gap : a.gap - b.gap))[0];
+  if (!main || (isOver ? main.gap : -main.gap) < 0.5) return null;
+  const amount = (
+    <Calc of={less(isPartway ? 'Projected' : 'Actual', main.projected, 'Budget', main.budget)}>
+      {dollars(Math.abs(main.gap))}
+    </Calc>
+  );
+  const verb = isPartway ? 'is heading' : 'went';
   return (
-    <section className="card" aria-label="Budget by type">
-      <h2>Budget by type</h2>
-      <div className="partway by-type num">
-        <table>
-          <thead>
-            <tr>
-              <th>Type</th>
-              <th>Budget</th>
-              <th>{isFinal ? 'Spend' : 'Expected spend'}</th>
-              <th>Difference</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...rows, { ...total, parts: each('amount') }].map(
-              ({ id, title, budget, amount, parts }) => {
-                const gap = Math.round(amount) - Math.round(budget);
-                return (
-                  <tr key={id} className={id === 'total' ? 'total' : ''}>
-                    <td>{title}</td>
-                    <td>
-                      {budget ? (
-                        <Calc of={() => (id === 'total' ? each('budget') : budgetOf(id))}>
-                          {dollars(budget)}
-                        </Calc>
-                      ) : (
-                        'None'
-                      )}
-                    </td>
-                    <td>
-                      <Calc of={parts}>{dollars(amount)}</Calc>
-                    </td>
-                    <td className={gap > 0 ? 'over' : ''}>
-                      {gap ? (
-                        <Calc
-                          of={less(isFinal ? 'Spend' : 'Expected spend', amount, 'Budget', budget)}
-                        >
-                          {dollars(Math.abs(gap))} {gap > 0 ? 'over' : 'under'}
-                        </Calc>
-                      ) : (
-                        'On budget'
-                      )}
-                    </td>
-                  </tr>
-                );
-              },
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <p className="track-reason">
+      {main.hasBudget ? (
+        <>
+          The biggest reason: {main.name} {verb} {amount} {isOver ? 'over' : 'under'} its own
+          budget.
+        </>
+      ) : (
+        <>
+          The biggest reason: {main.name} started after the budget was made, and{' '}
+          {isPartway ? 'is heading for' : 'spent'} {amount}.
+        </>
+      )}{' '}
+      To see why, select it under “Where the difference comes from.”
+    </p>
   );
 }

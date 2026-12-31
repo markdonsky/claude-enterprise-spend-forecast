@@ -52,16 +52,36 @@ export const agentTrendRecord = (company, name) => recordOf(agentRows(inTrend(co
 /** What the three recent trends are measured from: usage per person, agent spend, and active agents. */
 export const trendsRecord = (company) =>
   recordOf(
-    inTrend(company).map(({ month, groups, agents }) => {
+    inTrend(company).map(({ month, groups }) => {
       const people = Object.values(groups);
-      const active = Object.values(agents).filter(({ tasks }) => tasks);
       return {
         month,
         perPerson:
           sum(people.map(({ users, perUser }) => users * perUser)) /
           sum(people.map(({ users }) => users)),
-        agentSpend: sum(active.map(({ cost }) => cost)),
-        active: active.length,
       };
     }),
   );
+
+/**
+ * Each active agent's cost in the first and latest months of the recent trend. An agent that started later starts
+ * from its first month with any cost.
+ */
+export function agentsTrendRecord(company) {
+  const months = inTrend(company);
+  const rows = Object.keys(company.agents).map((name) => {
+    const first = months.find(({ agents }) => agents[name]?.cost > 0) ?? months.at(-1);
+    const last = months.at(-1);
+    return {
+      name,
+      from: first.month,
+      first: first.agents[name]?.cost ?? 0,
+      last: last.agents[name]?.cost ?? 0,
+    };
+  });
+  return {
+    ...recordOf(months),
+    rows: rows.toSorted((a, b) => b.last - a.last),
+    first: months[0].month,
+  };
+}

@@ -1,9 +1,9 @@
 // Creating a forecast, one question at a time: dates, people, usage, agents, then a name. Every organization
 // gets the same steps. One that already uses Claude starts from its actual usage, and a new one from estimates.
-import { listOf, perPerson } from '../../model/explain.js';
+import { forecastParts, listOf, perPerson } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { percent } from '../shared/Choose.jsx';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { companyFor, getCompany } from '../../data/companies.js';
 import { AGENT_TYPES } from '../../data/agentCatalog.js';
 import { NEW_CUSTOMER, STARTER_AGENTS } from '../../data/newCustomer.js';
@@ -17,10 +17,11 @@ import { addUsers, usersIn, usersToday } from '../../model/people.js';
 import { expectedStarts, removeNewAgent } from '../../model/agentPlan.js';
 import { groupNames, planFor } from '../../model/plan.js';
 import { plannedAgents, resizeAgents } from '../../model/rollout.js';
-import { monthLabel, monthName, periodLabel } from '../../model/time.js';
+import { monthLabel, monthName, periodLabel, periodWeights } from '../../model/time.js';
+import AgentSettings from '../drawer/AgentSettings.jsx';
 import Adoption, { beyondForecast } from '../shared/Adoption.jsx';
 import AgentRamp from '../shared/AgentRamp.jsx';
-import { AgentTiles } from '../shared/AgentPicker.jsx';
+import { AgentTiles, Icon, iconFor } from '../shared/AgentPicker.jsx';
 import { AboutAgent, AboutPeople } from '../shared/AboutBenchmarks.jsx';
 import AgentWork from '../shared/AgentWork.jsx';
 import UsePerPerson from '../shared/UsePerPerson.jsx';
@@ -147,7 +148,7 @@ export default function SetupSteps({ state, setup, onChange, onCreate, onCancel 
             </>
           ))}
         {step === 2 && (isNew ? <NewUsage {...shared} /> : <Usage {...shared} />)}
-        {step === 3 && <Agents {...shared} />}
+        {step === 3 && <Agents {...shared} period={period} />}
         {isLast && (
           <>
             <label className="stacked">
@@ -324,7 +325,7 @@ function Usage({ company, plan, onPlan }) {
   );
 }
 
-function Agents({ company, plan, onPlan }) {
+function Agents({ company, plan, period, onPlan }) {
   const chosen = plannedAgents(plan);
   const idOf = ({ name }) => chosen.find((id) => plan.newAgents[id] === name);
   const active = Object.keys(company.agents);
@@ -338,10 +339,11 @@ function Agents({ company, plan, onPlan }) {
         <section className="setup-item" aria-label="Active agents">
           <h3>Active agents</h3>
           <ActiveSpend {...{ company, plan, active }} />
+          <ActiveAgents {...{ company, plan, period, active, onPlan }} />
           <Trend {...{ company, plan, onPlan }} kind="agents" />
         </section>
       )}
-      <section className="setup-item" aria-label="New agents">
+      <section className="setup-item compact-tiles" aria-label="New agents">
         {active.length > 0 && <h3>New agents</h3>}
         <AgentTiles
           types={types}
@@ -363,6 +365,74 @@ function Agents({ company, plan, onPlan }) {
     </>
   );
 }
+
+/** A tile for each active agent, with its cost now and later. Select one to change its settings. */
+function ActiveAgents({ company, plan, period, active, onPlan }) {
+  const [open, setOpen] = useState(null);
+  const result = useMemo(() => forecast(company, plan), [company, plan]);
+  const last = plan.span[1];
+  const now = company.past.at(-1).agents;
+  const names = active.toSorted(
+    (a, b) => result.agents[b].total[last] - result.agents[a].total[last],
+  );
+  return (
+    <>
+      <p className="muted">
+        Each agent continues its own recent trend. Select one to change how much work it does, what
+        it costs, or its model.
+      </p>
+      <ul className="active-agents">
+        {names.map((name) => (
+          <li key={name} className={open === name ? 'is-open' : ''}>
+            <button
+              type="button"
+              aria-expanded={open === name}
+              onClick={() => setOpen(open === name ? null : name)}
+            >
+              <Icon id={iconFor(name)} />
+              {name}
+            </button>
+            <small>
+              {monthName(company.lastActual).slice(0, 3)}{' '}
+              <Calc
+                of={() =>
+                  listOf([{ label: monthLabel(company.lastActual), value: now[name].cost }])
+                }
+              >
+                {dollars(now[name].cost)}
+              </Calc>
+              , {monthName(last).slice(0, 3)}{' '}
+              <Calc
+                of={() =>
+                  forecastParts({ company, plan, result, weights: onlyMonth(last) }).agent(name)
+                }
+              >
+                {dollars(result.agents[name].total[last])}
+              </Calc>
+            </small>
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <section className="setup-item active-agent-settings" aria-label={open}>
+          <div className="row nowrap">
+            <h3>{open}</h3>
+            <button type="button" className="link" onClick={() => setOpen(null)}>
+              Done
+            </button>
+          </div>
+          <AgentSettings
+            {...{ company, plan, period, onPlan }}
+            name={open}
+            weights={periodWeights(period)}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+/** Weights for one month only, so a total is that month's amount. */
+const onlyMonth = (month) => periodWeights({ from: month, to: month });
 
 /** What the agents that are running cost now, and where that's heading. */
 function ActiveSpend({ company, plan, active }) {

@@ -1,7 +1,9 @@
 // Compares actual spend with a budget, and with the forecast that budget was made from.
 import { sum } from '../lib/math.js';
 import { compareWithForecast, forecastFromPast, spendInMonth } from './actuals.js';
-import { adjustBudget } from './budgets.js';
+import { AGENTS } from '../data/agents.js';
+import { SHARED, adjustBudget } from './budgets.js';
+import { SEAT_FEE } from './constants.js';
 import { monthLabel, monthName, monthsBetween } from './time.js';
 
 const inYear = (month) => month + 12; // past months count from January 2026
@@ -110,4 +112,48 @@ export function trackBudget(context) {
     hasStarted: past.length > 0,
     ranOutIn: ranOut == null ? null : monthName(ranOut),
   };
+}
+
+/**
+ * Each group and agent next to its own budget: what it has actually spent in the finished months, and where it's
+ * heading, with the latest forecast for the months left. Agents that started after the budget was made have no
+ * budget of their own. `department` is the group whose budget it's part of, as on the Budget page.
+ */
+export function trackParts({ company, budget, result }) {
+  const months = monthsBetween(budget.from, budget.to);
+  const owners = Object.fromEntries(budget.parts.map((part) => [part.name, part]));
+  const isGroup = (name) => owners[name]?.kind === 'group' || Boolean(company.groups[name]);
+  const isFinished = (month) => month <= company.lastActual;
+  const actualIn = (name, month) => {
+    const { groups, agents } = company.past[inYear(month)];
+    return isGroup(name)
+      ? (groups[name]?.users ?? 0) * (SEAT_FEE + (groups[name]?.perUser ?? 0))
+      : (agents[name]?.cost ?? 0);
+  };
+  const forecastIn = (name, month) =>
+    (result?.groups[name] ?? result?.agents[name])?.total[month] ??
+    owners[name]?.months[month - budget.from] ??
+    0;
+  const started = Object.keys(company.agents).filter(
+    (name) => !owners[name] && months.some((month) => isFinished(month) && actualIn(name, month)),
+  );
+  return [...budget.parts.map(({ name }) => name), ...started].map((name) => {
+    const byMonth = months.map((month) => ({
+      month,
+      isActual: isFinished(month),
+      amount: isFinished(month) ? actualIn(name, month) : forecastIn(name, month),
+    }));
+    const actual = sum(byMonth.filter(({ isActual }) => isActual).map(({ amount }) => amount));
+    return {
+      name,
+      kind: isGroup(name) ? 'group' : 'agent',
+      department:
+        owners[name]?.owner ?? AGENTS[name]?.department ?? (isGroup(name) ? name : SHARED),
+      budget: sum(budget.plan[name] ?? []),
+      actual,
+      projected: sum(byMonth.map(({ amount }) => amount)),
+      byMonth,
+      hasBudget: Boolean(owners[name]),
+    };
+  });
 }

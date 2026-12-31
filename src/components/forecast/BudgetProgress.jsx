@@ -46,42 +46,45 @@ export default function BudgetProgress({
         limitsSetOn={active.limitsSetOn}
         chosen={shown.id}
         onChoose={finished.length > 1 ? setChosen : null}
-      />
-      <div className="reasons num" aria-live="polite">
-        <h3>{shown.isForecast ? `Why ${shown.label} differed from its forecast` : shown.label}</h3>
-        <p>
-          {shown.isForecast ? (
-            <Summary {...shown} />
-          ) : (
-            'This budget was made after the month ended, so there’s no forecast to compare.'
+      >
+        <div className="reasons num" aria-live="polite">
+          <h3>
+            {shown.isForecast ? `Why ${shown.label} differed from its forecast` : shown.label}
+          </h3>
+          <p>
+            {shown.isForecast ? (
+              <Summary {...shown} />
+            ) : (
+              'This budget was made after the month ended, so there’s no forecast to compare.'
+            )}
+            {finished.length > 1 && ' To view another month, select it in the table.'}
+          </p>
+          {reasons.slice(0, MOST).map(({ name, plain, effect, actual, forecast }) => (
+            <Reason
+              key={name}
+              name={name}
+              note={plain}
+              effect={effect}
+              parts={difference('Actual', actual, 'Forecast', forecast)}
+            />
+          ))}
+          {rest.length > 0 && (
+            <Reason
+              name={plural(rest.length, 'smaller difference')}
+              effect={sum(rest.map(({ effect }) => effect))}
+              parts={{
+                ...sumOf(
+                  rest.map(({ name, plain, effect }) => ({
+                    label: `${name}: ${plain}`,
+                    value: effect,
+                  })),
+                ),
+                note: 'A minus sign means less than the forecast.',
+              }}
+            />
           )}
-          {finished.length > 1 && ' To view another month, select it in the table.'}
-        </p>
-        {reasons.slice(0, MOST).map(({ name, plain, effect, actual, forecast }) => (
-          <Reason
-            key={name}
-            name={name}
-            note={plain}
-            effect={effect}
-            parts={difference('Actual spend', actual, 'Forecast', forecast)}
-          />
-        ))}
-        {rest.length > 0 && (
-          <Reason
-            name={plural(rest.length, 'smaller difference')}
-            effect={sum(rest.map(({ effect }) => effect))}
-            parts={{
-              ...sumOf(
-                rest.map(({ name, plain, effect }) => ({
-                  label: `${name}: ${plain}`,
-                  value: effect,
-                })),
-              ),
-              note: 'A minus sign means less than the forecast.',
-            }}
-          />
-        )}
-      </div>
+        </div>
+      </Months>
     </section>
   );
 }
@@ -94,9 +97,7 @@ function Summary({ label, budget, comparison }) {
   const buffer = budget - forecast;
   const over = actual - budget;
   const amount = (
-    <Calc of={difference('Actual spend', actual, 'Forecast', forecast)}>
-      {dollars(Math.abs(gap))}
-    </Calc>
+    <Calc of={difference('Actual', actual, 'Forecast', forecast)}>{dollars(Math.abs(gap))}</Calc>
   );
   return (
     <>
@@ -112,10 +113,8 @@ function Summary({ label, budget, comparison }) {
           {over > 0.5 && (
             <>
               {' '}
-              <Calc of={difference('Actual spend', actual, 'Budget', budget)}>
-                {dollars(over)}
-              </Calc>{' '}
-              over its approved budget.
+              <Calc of={difference('Actual', actual, 'Budget', budget)}>{dollars(over)}</Calc> over
+              its budget.
             </>
           )}
         </>
@@ -138,7 +137,7 @@ const Reason = ({ name, note, effect, parts }) => (
 
 /** Each month's budget and spend, and what happens to a difference so far. */
 function Months(props) {
-  const { budget, rows, gap, total, isPartway, chosen, onChoose } = props;
+  const { budget, rows, gap, total, isPartway, chosen, onChoose, children } = props;
   const open = rows.filter(({ isActual }) => !isActual).map(({ label }) => label);
   const left = open.length > 2 ? 'the remaining months' : open.join(' and ');
   const { company, result } = props;
@@ -153,7 +152,7 @@ function Months(props) {
           <tr>
             <th>Month</th>
             <th>Budget</th>
-            <th>Spend</th>
+            <th>{isPartway ? 'Actual or forecast' : 'Actual'}</th>
             {isPartway && <th>Running total</th>}
           </tr>
         </thead>
@@ -223,6 +222,7 @@ function Months(props) {
           </tr>
         </tbody>
       </table>
+      {children}
       {isPartway && <Adjust {...props} {...{ rows, gap, open: left }} />}
     </div>
   );
@@ -263,14 +263,10 @@ function Adjust(props) {
   const raised = listNames(later.filter(({ carried, before }) => carried - before >= 1));
   return (
     <div className="carry">
+      <h3>What to do next</h3>
       <p>
         <Calc
-          of={difference(
-            'Actual spend to date',
-            toDate('spend'),
-            'Budget to date',
-            toDate('before'),
-          )}
+          of={difference('Actual to date', toDate('spend'), 'Budget to date', toDate('before'))}
         >
           {overOrUnder(gap)}
         </Calc>

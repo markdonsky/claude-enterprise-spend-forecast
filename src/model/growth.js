@@ -8,6 +8,19 @@ import { clamp } from '../lib/math.js';
 import { forecast } from './forecast.js';
 import { STARTING_PLAN } from './forecasts.js';
 
+/** The choices for growth, as a share of the recent trend, from none to twice as fast. */
+export const GROWTH_STEPS = [
+  { share: 0, name: 'No growth', note: 'Stays at its latest actual level.' },
+  { share: 0.5, name: 'Slower', note: 'Half the recent trend.' },
+  { share: 1, name: 'Recent trend', note: 'Keeps growing as it has recently.' },
+  { share: 1.5, name: 'Faster', note: 'One and a half times the recent trend.' },
+  { share: 2, name: 'Much faster', note: 'Twice the recent trend.' },
+];
+export const TREND_STEP = 2;
+/** “Slower growth,” or null for a share that isn't one of the choices. */
+export const growthName = (share) =>
+  GROWTH_STEPS.find((step) => step.share === share)?.name ?? null;
+
 export const setGrowth = (plan, kind, share) => ({
   ...plan,
   growth: { ...plan.growth, [kind]: share },

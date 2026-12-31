@@ -109,15 +109,45 @@ export function PastUsage({ company }) {
 export const TrendData = ({ rows, range }) => (
   <DataTable
     range={range}
-    columns={['Usage per person', 'Agent spend', 'Agents']}
-    rows={rows.map(({ month, perPerson, agentSpend, active }) => [
-      shortMonth(month),
-      dollarsAndCents(perPerson),
-      dollars(agentSpend),
-      count(active),
-    ])}
+    columns={['Usage per person']}
+    rows={rows.map(({ month, perPerson }) => [shortMonth(month), dollarsAndCents(perPerson)])}
     note="Doesn’t include seat fees."
   />
+);
+
+/** Each active agent's cost when the recent trend starts, or when it started, and now. */
+export const AgentTrendData = ({ rows, range, first }) => (
+  <details className="monthly-data num">
+    <summary>View data: {range}</summary>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Agent</th>
+          <th scope="col">First month</th>
+          <th scope="col">Cost then</th>
+          <th scope="col">Cost now</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ name, from, first: then, last }) => (
+          <tr key={name}>
+            <th scope="row">{name}</th>
+            <td>{from === first ? shortMonth(from) : `Started ${shortMonth(from)}`}</td>
+            <td>{dollars(then)}</td>
+            <td>{dollars(last)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Total</th>
+          <td />
+          <td>{dollars(sum(rows.map(({ first: then }) => then)))}</td>
+          <td>{dollars(sum(rows.map(({ last }) => last)))}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </details>
 );
 
 /** Where a number comes from, in a line under it: "Estimate: $13 per day × 15 days of use a month." */

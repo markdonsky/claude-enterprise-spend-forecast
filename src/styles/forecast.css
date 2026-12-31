@@ -766,3 +766,92 @@ details.source-note summary {
   margin-bottom: 4px;
   font-weight: inherit;
 }
+
+/* ----- tracking: one table, viewed by month, type, department, or group and agent ----- */
+.track-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.track-table-head h2 {
+  margin: 0;
+}
+.track-view {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: 100%;
+  font-size: 13px;
+}
+.track-sortable table {
+  max-width: none;
+}
+.track-part-title {
+  margin: 22px 0 0;
+}
+.track-table-head + .track-part-title {
+  margin-top: 16px;
+}
+.track-sortable th:first-child {
+  width: 34%;
+}
+.track-sortable .sort {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.track-sortable th:first-child .sort {
+  flex-direction: row;
+}
+.track-sortable .sort:hover,
+.track-sortable .sort.is-sorted {
+  color: var(--ink);
+}
+.track-sortable .sort-arrow {
+  display: inline-block;
+  width: 0.8em;
+}
+.track-sortable tr.is-chosen td {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.track-sortable td .link {
+  text-align: left;
+}
+.track-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.track-reason {
+  margin: 4px 0 14px;
+  color: var(--ink-soft);
+}
+@media (max-width: 640px) {
+  .track-sortable th:first-child {
+    width: 30%;
+  }
+}
+.card > .chart:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+@media (max-width: 640px) {
+  .track-sortable .so-far {
+    display: none;
+  }
+  .track-sortable th:first-child {
+    width: 36%;
+  }
+  .track-sortable th .sort {
+    white-space: normal;
+    text-align: right;
+  }
+}
