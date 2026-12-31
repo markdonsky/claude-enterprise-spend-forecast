@@ -73,7 +73,7 @@ export default function ForecastList({ state, onOpen, onNew, onDelete }) {
     <div className="forecast-list num">
       {forecasts.length ? (
         <>
-          <Next {...{ rows, onOpen, onNew }} />
+          <Next onNew={onNew} />
           <section aria-labelledby="own-title">
             <h2 id="own-title" className="list-title">
               Forecasts
@@ -123,98 +123,17 @@ const Welcome = ({ hasUsage, onNew }) => (
   </section>
 );
 
-/** How a forecast compares with its budget, in words: "$34,519 over its budget". */
-const versus = (gap) =>
-  Math.abs(gap) < 0.5
-    ? 'on budget'
-    : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'} its budget`;
-
-/** One line in the card: Now or Next, what it's about, and where to go. */
-const Step = ({ when, name, label, action, onOpen, also, children }) => (
-  <div className="next-step">
-    <dt>{when}</dt>
-    <dd>
-      <b>{name}:</b> {children}
-    </dd>
-    <dd>
-      <button type="button" className="link" aria-label={label} onClick={onOpen}>
-        {action} <span aria-hidden="true">→</span>
-      </button>
-      {also && (
-        <button type="button" className="link" aria-label={also.label} onClick={also.onOpen}>
-          {also.action}
-        </button>
-      )}
-    </dd>
-  </div>
+/** For someone with forecasts: what this is for, and a way to start another. Each row below has its next step. */
+const Next = ({ onNew }) => (
+  <section className="card welcome next" aria-labelledby="next-title">
+    <Picture />
+    <h1 id="next-title">Plan what Claude will cost next</h1>
+    <p>Open a forecast below, or create a new one.</p>
+    <button type="button" className="button primary large" onClick={onNew}>
+      New forecast
+    </button>
+  </section>
 );
-
-/**
- * For someone with forecasts: the quarter in progress, and the next one still in draft, each with where to go
- * next.
- */
-function Next({ rows, onOpen, onNew }) {
-  const current = rows.find(({ stage, item }) => stage.id === 'progress' && item.budget);
-  const next = rows.filter(({ stage }) => stage.id === 'draft').at(-1);
-  return (
-    <section className="card welcome next" aria-labelledby="next-title">
-      <Picture />
-      <h1 id="next-title">Plan what Claude will cost next</h1>
-      {current || next ? (
-        <dl className="next-steps">
-          {current && (
-            <Step
-              when="Now"
-              name={current.item.name}
-              action="Track spend"
-              label={`Track ${current.item.name} spend`}
-              onOpen={() => onOpen(current.item.id, 'track')}
-              also={{
-                action: 'Open forecast',
-                label: `Open the ${current.item.name} forecast`,
-                onOpen: () => onOpen(current.item.id, 'forecast'),
-              }}
-            >
-              {current.stage.done} of {current.stage.total} months in, expected to end{' '}
-              <Calc
-                of={less('Expected spend', current.amount, 'Budget', current.item.budget.amount)}
-              >
-                {versus(current.amount - current.item.budget.amount)}
-              </Calc>
-            </Step>
-          )}
-          {next && (
-            <Step
-              when="Next"
-              name={next.item.name}
-              action="Review budget"
-              label={`Review the ${next.item.name} budget`}
-              onOpen={() => onOpen(next.item.id, 'budget')}
-              also={{
-                action: 'Open forecast',
-                label: `Open the ${next.item.name} forecast`,
-                onOpen: () => onOpen(next.item.id, 'forecast'),
-              }}
-            >
-              {next.item.budget
-                ? 'budget not approved yet'
-                : 'forecast ready, budget not approved yet'}
-            </Step>
-          )}
-        </dl>
-      ) : (
-        <p>Open a forecast below, or create a new one.</p>
-      )}
-      <button
-        type="button"
-        className={current || next ? 'button large' : 'button primary large'}
-        onClick={onNew}
-      >
-        New forecast
-      </button>
-    </section>
-  );
-}
 
 const PICTURE = { width: 320, height: 124, floor: 122 };
 /** The sample organization's next quarter, drawn like the chart in every forecast, without its labels. */
@@ -277,6 +196,7 @@ function List({ rows, onOpen, onDelete }) {
         <span>Forecast</span>
         <span>Budget</span>
         <span>Track</span>
+        <span>Next step</span>
       </div>
       {rows.map((row) => (
         <Row
@@ -335,12 +255,22 @@ function Summary({ id, item, summary }) {
   );
 }
 
+/** Each forecast's one next step, and the tab it opens. */
+const NEXT_STEPS = {
+  draft: { action: 'Approve budget', part: 'budget' },
+  approved: { action: 'View budget', part: 'budget' },
+  progress: { action: 'Track spend', part: 'track' },
+  complete: { action: 'See results', part: 'track' },
+};
+
 function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
   const [isDeleting, setDeleting] = useState(false);
   const { name, isPast, budget } = item;
   const gap = budget && amount - budget.amount;
   const isTracking = budget && ['progress', 'complete'].includes(stage.id);
   const isUnderWay = stage.id === 'progress';
+  const isApproved = Boolean(budget) && item.status === 'approved';
+  const step = NEXT_STEPS[stage.id] ?? NEXT_STEPS.draft;
   const size = `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'}`;
   // While months are left, the gap is where spend is heading, not where it is.
   const difference =
@@ -368,7 +298,8 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
         </button>
         {summary && <Summary id={`summary-${item.id}`} item={item} summary={summary} />}
         <small>
-          {datesOf(item)}, {scopeLabel(item.scope).toLowerCase()}
+          {datesOf(item)}
+          {item.scope ? `, ${scopeLabel(item.scope)}` : ''}
         </small>
       </span>
       <span>
@@ -393,22 +324,20 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
         {isUnderWay && <small>Expected by {monthName(budget.to)}</small>}
       </span>
       <span>
-        {budget ? (
+        {budget && isApproved ? (
           <Open part="budget" label={`${name} budget: ${dollars(budget.amount)}`}>
             <Calc quiet of={budgetSum(budget)}>
               {dollars(budget.amount)}
             </Calc>
           </Open>
         ) : (
-          <Open part="budget" label={`Review the ${name} budget`}>
-            Review budget
-          </Open>
+          <span className="muted">Not approved</span>
         )}
       </span>
       <span>
         {!isTracking ? (
           <span className="muted not-tracking">
-            {budget && item.status === 'approved' ? `Starts in ${monthName(budget.from)}` : '–'}
+            {isApproved ? `Starts in ${monthName(budget.from)}` : 'After approval'}
           </span>
         ) : (
           <Open
@@ -425,6 +354,11 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
           </Open>
         )}
         {isTracking && isUnderWay && <small>At the current pace</small>}
+      </span>
+      <span>
+        <Open part={step.part} className="next-link" label={`${step.action}: ${name}`}>
+          {step.action} <span aria-hidden="true">→</span>
+        </Open>
       </span>
       <More label={`More actions for ${name}`}>
         <button type="button" onClick={() => setDeleting(true)}>

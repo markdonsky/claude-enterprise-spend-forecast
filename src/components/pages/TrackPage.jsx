@@ -116,6 +116,19 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
   const gap = total - budget.amount;
   const widest = Math.max(total, budget.amount);
   const share = (value) => `${(value / widest) * 100}%`;
+  // Blue up to the budget line, red past it. Solid for actual spend, lighter for the forecast.
+  const line = budget.amount;
+  const rest = isPartway ? total - spent : 0;
+  const pieces = [
+    { key: 'spent', className: '', value: Math.min(spent, line) },
+    { key: 'spent-over', className: 'over', value: Math.max(0, spent - line) },
+    { key: 'rest', className: 'rest', value: Math.max(0, Math.min(spent + rest, line) - spent) },
+    {
+      key: 'rest-over',
+      className: 'rest over',
+      value: Math.max(0, spent + rest - Math.max(spent, line)),
+    },
+  ].filter(({ value }) => value > 0.5);
   const difference =
     Math.abs(gap) < 0.5
       ? 'On budget'
@@ -133,8 +146,9 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
           </Calc>
         </p>
         <div className="track-bar" aria-hidden="true">
-          <i style={{ width: share(spent) }} />
-          {isPartway && <i className="rest" style={{ width: share(total - spent) }} />}
+          {pieces.map(({ key, className, value }) => (
+            <i key={key} className={className} style={{ width: share(value) }} />
+          ))}
           <span style={{ left: share(budget.amount) }} />
         </div>
         <dl className="track-key">
@@ -158,6 +172,21 @@ function Heading({ budget, tracked: { total, rows, isPartway } }) {
               <dd>
                 <Calc of={() => monthRows(rows.filter(({ isActual }) => !isActual))}>
                   {dollars(total - spent)}
+                </Calc>
+              </dd>
+            </div>
+          )}
+          {gap > 0.5 && (
+            <div>
+              <dt>
+                <i className={isPartway ? 'rest over' : 'over'} aria-hidden="true" />
+                Over budget
+              </dt>
+              <dd>
+                <Calc
+                  of={less(isPartway ? 'Expected spend' : 'Spend', total, 'Budget', budget.amount)}
+                >
+                  {dollars(gap)}
                 </Calc>
               </dd>
             </div>
