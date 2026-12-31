@@ -58,7 +58,10 @@ export default function BudgetPicture({ budget, approved, most, isOriginal }) {
   const columns = columnsOf(budget);
   const totals = Object.fromEntries(TYPES.map(({ id }) => [id, sum(columns.map((c) => c[id]))]));
   const explain = budgetParts(budget);
-  const buffer = less('Budget', amount, 'Forecast', forecast);
+  const buffer =
+    amount < forecast
+      ? less('Forecast', forecast, 'Budget', amount)
+      : less('Budget', amount, 'Forecast', forecast);
   const madeOf = { seats: explain.seats, usage: explain.usage, agents: explain.agents, buffer };
   const forecastOf = sumOf(
     TYPES.slice(0, 3).map(({ id, name }) => ({ label: name, value: totals[id] })),
@@ -90,7 +93,7 @@ export default function BudgetPicture({ budget, approved, most, isOriginal }) {
         </span>
         <span aria-hidden="true">{amount < forecast ? '−' : '+'}</span>
         <span>
-          {amount < forecast ? 'Less than the forecast' : 'Buffer'}{' '}
+          {amount < forecast ? 'Shortfall' : 'Buffer'}{' '}
           <b>
             <Calc of={buffer}>{dollars(Math.abs(amount - forecast))}</Calc>
           </b>
@@ -104,19 +107,21 @@ export default function BudgetPicture({ budget, approved, most, isOriginal }) {
         </span>
       </p>
       <dl>
-        {TYPES.map(({ id, name, color }) => (
-          <div key={id}>
-            <dt>
-              <i className={id} style={{ background: color }} aria-hidden="true" />
-              {name}
-            </dt>
-            <dd>
-              <Calc of={madeOf[id]}>
-                {dollars(id === 'buffer' ? Math.max(0, amount - forecast) : totals[id])}
-              </Calc>
-            </dd>
-          </div>
-        ))}
+        {TYPES.filter(({ id }) => id !== 'buffer' || amount >= forecast).map(
+          ({ id, name, color }) => (
+            <div key={id}>
+              <dt>
+                <i className={id} style={{ background: color }} aria-hidden="true" />
+                {name}
+              </dt>
+              <dd>
+                <Calc of={madeOf[id]}>
+                  {dollars(id === 'buffer' ? Math.max(0, amount - forecast) : totals[id])}
+                </Calc>
+              </dd>
+            </div>
+          ),
+        )}
       </dl>
       <div
         className={columns.length > FEW ? 'budget-columns many' : 'budget-columns'}

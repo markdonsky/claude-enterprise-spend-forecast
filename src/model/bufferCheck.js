@@ -51,6 +51,21 @@ export function usingMore(company, plan, weights, estimate) {
     .slice(0, MOST_BARS);
 }
 
+/**
+ * The cases the total budget covers but a share of it doesn't. A share sets a spend limit, so that group or agent
+ * could be stopped even though the budget as a whole has room.
+ */
+export function sharesShort(bars, budget, buffer) {
+  return bars.flatMap(({ name, before, after }) => {
+    const part = budget.parts.find((item) => item.name === name);
+    if (!part) return [];
+    const extra = after - before;
+    const room = (budget.split?.[name] ?? part.forecast) - part.forecast;
+    const short = extra - room;
+    return short >= 0.5 && extra <= buffer + 1e-6 ? [{ name, extra, room, short }] : [];
+  });
+}
+
 /** Total spend if every group uses 25% more than planned and every agent 45% more, all at the same time. */
 export function allOverPlan(company, plan, weights) {
   let all = plan;

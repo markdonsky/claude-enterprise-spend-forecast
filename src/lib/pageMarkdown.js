@@ -21,7 +21,7 @@ const table = (headings, rows, most = MOST_ROWS) =>
     .join('\n') + (rows.length > most ? `\n\nAnd ${count(rows.length - most)} more.` : '');
 const page = (...parts) => [...parts, NOTE].filter(Boolean).join('\n\n');
 const rangeText = ({ low, high }) =>
-  `${dollars(roundEstimate(low))} to ${dollars(roundEstimate(high))}`;
+  `${dollars(roundEstimate(low, 'down'))} to ${dollars(roundEstimate(high, 'up'))}`;
 
 /** The same values as the chart. */
 function chartTable({ points, showBudget }, rangeHeading) {
@@ -65,7 +65,7 @@ export function forecastMarkdown({ company, active, view }) {
   return page(
     `# ${active.name}: spend forecast`,
     `Covers: ${coverage(active.scope)}`,
-    `**${periodLabel(active.period)}: ${dollars(total(result.total))}**. ${isUpward(range.estimate, range.low) ? `High estimate: ${dollars(roundEstimate(range.high))}` : `${range.isUntested ? 'Estimated range:' : 'Estimated range:'} ${rangeText(range)}`}.`,
+    `**${periodLabel(active.period)}: ${dollars(total(result.total))}**. ${isUpward(range.estimate, range.low) ? `High estimate: ${dollars(roundEstimate(range.high, 'up'))}` : `${range.isUntested ? 'Estimated range:' : 'Estimated range:'} ${rangeText(range)}`}.`,
     table(
       ['Type of spend', 'Forecast'],
       [

@@ -5,7 +5,7 @@ import { dollars, missPercent, roundEstimate } from '../../lib/format.js';
 import { isUpward } from '../../model/range.js';
 import { periodLabel } from '../../model/time.js';
 
-const estimate = (value) => dollars(roundEstimate(value));
+const estimate = (value, way) => dollars(roundEstimate(value, way));
 
 /** What Claude is likely to cost, for which dates, and how that compares with the budget if there is one. */
 export default function ForecastHeadline({
@@ -73,15 +73,17 @@ export default function ForecastHeadline({
             <>
               Estimated range:{' '}
               <Calc of={() => rangeParts(range, true)}>
-                {estimate(range.low)} to {estimate(range.high)}
+                {estimate(range.low, 'down')} to {estimate(range.high, 'up')}
               </Calc>
             </>
           ) : (
             <>
-              High estimate: <Calc of={() => rangeParts(range)}>{estimate(range.high)}</Calc>
+              High estimate: <Calc of={() => rangeParts(range)}>{estimate(range.high, 'up')}</Calc>
               {worstMiss(range) != null &&
                 `, if ${range.spent ? 'the months left run' : 'spend runs'} about ${missPercent(worstMiss(range))} over, like the worst past forecast`}
-              {range.added > 0 && ', plus room for agents on a new model'}.
+              {range.added > 0 &&
+                `, plus room for ${[range.addedNew > 0 && 'new agents', range.addedModel > 0 && 'agents on a new model'].filter(Boolean).join(' and ')}`}
+              .
             </>
           )}
         </p>

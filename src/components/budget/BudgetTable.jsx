@@ -9,6 +9,13 @@ import { SHARED, arrangeParts, typeOf } from '../../model/budgets.js';
 import { MoreButton, SectionButton, useMore, useSections } from './ByGroupOrType.jsx';
 import { Info, NumberField, Segmented } from '../shared/ui.jsx';
 
+/**
+ * Below the forecast, the gap is a shortfall, shown as a positive amount. Otherwise it's the buffer. A group with
+ * room in a short budget shows as a negative shortfall.
+ */
+const gapLabel = (isShort) => (isShort ? 'Shortfall' : 'Buffer');
+const gap = (isShort, budget, forecast) => dollars(isShort ? forecast - budget : budget - forecast);
+
 const VIEWS = [
   { id: 'month', label: 'By month' },
   { id: 'group', label: 'By group' },
@@ -27,6 +34,7 @@ export default function BudgetTable({
   onOwner,
 }) {
   const { parts, split, from, to } = budget;
+  const isShort = budget.amount < budget.forecast;
   const months = monthsBetween(from, to);
   const [view, setView] = useState('group');
   const isMonths = view === 'month';
@@ -67,10 +75,10 @@ export default function BudgetTable({
           <h2>Budget breakdown</h2>
           <p className="muted small breakdown-note">
             {onPart
-              ? `Split from the ${dollars(budget.amount)} budget, so it changes with your buffer. ${
+              ? `Split from the ${dollars(budget.amount)} budget, so it changes with your ${isShort ? 'budget' : 'buffer'}. ${
                   isMonths
-                    ? 'Change any month’s budget, and its buffer updates to match.'
-                    : 'Open a section to change a group’s or agent’s budget. Its buffer updates to match.'
+                    ? `Change any month’s budget, and its ${isShort ? 'shortfall' : 'buffer'} updates to match.`
+                    : `Open a section to change a group’s or agent’s budget. Its ${isShort ? 'shortfall' : 'buffer'} updates to match.`
                 }`
               : `Split from the approved ${dollars(budget.amount)} budget.`}
           </p>
@@ -117,14 +125,14 @@ export default function BudgetTable({
                   />
                 </th>
               )}
-              <th>Buffer</th>
+              <th>{gapLabel(isShort)}</th>
               <th>Budget</th>
             </tr>
           </thead>
           <tbody>
             <tr className="everyone">
               <td>Total</td>
-              <Totals {...totalsOf(parts)} {...{ hasVariances }} />
+              <Totals {...totalsOf(parts)} {...{ hasVariances, isShort }} />
             </tr>
           </tbody>
           {sections.map(({ title, items, found }) => (
@@ -137,7 +145,7 @@ export default function BudgetTable({
                     onToggle={() => toggle(title)}
                   />
                 </td>
-                <Totals {...totalsOf(items)} {...{ hasVariances }} />
+                <Totals {...totalsOf(items)} {...{ hasVariances, isShort }} />
               </tr>
               {isOpen(title) &&
                 take(title, found).map((item) => (
@@ -161,7 +169,7 @@ export default function BudgetTable({
                     )}
                     <td>
                       <Calc of={() => explain.buffer([item.name])}>
-                        {dollars((split[item.name] ?? 0) - item.forecast)}
+                        {gap(isShort, split[item.name] ?? 0, item.forecast)}
                       </Calc>
                     </td>
                     <td>
@@ -200,6 +208,7 @@ export default function BudgetTable({
 /** Every month's budget, which someone can raise for a busy one. Its limit follows. */
 function Months({ budget, months, limits, onMonth }) {
   const explain = budgetParts(budget);
+  const isShort = budget.amount < budget.forecast;
   return (
     <div className="table-scroll">
       <table className="num month-table">
@@ -207,7 +216,7 @@ function Months({ budget, months, limits, onMonth }) {
           <tr>
             <th>Month</th>
             <th>{onMonth ? 'Forecast' : 'Original forecast'}</th>
-            <th>Buffer</th>
+            <th>{gapLabel(isShort)}</th>
             <th>Budget</th>
             <th>
               Spend limit{' '}
@@ -230,15 +239,22 @@ function Months({ budget, months, limits, onMonth }) {
               <td>
                 <Calc
                   of={() =>
-                    difference(
-                      'Budget',
-                      budget.monthly[i],
-                      'Forecast',
-                      forecastInMonth(budget, month),
-                    )
+                    isShort
+                      ? difference(
+                          'Forecast',
+                          forecastInMonth(budget, month),
+                          'Budget',
+                          budget.monthly[i],
+                        )
+                      : difference(
+                          'Budget',
+                          budget.monthly[i],
+                          'Forecast',
+                          forecastInMonth(budget, month),
+                        )
                   }
                 >
-                  {dollars(budget.monthly[i] - forecastInMonth(budget, month))}
+                  {gap(isShort, budget.monthly[i], forecastInMonth(budget, month))}
                 </Calc>
               </td>
               <td>
@@ -288,14 +304,14 @@ function Months({ budget, months, limits, onMonth }) {
   );
 }
 
-const Totals = ({ estimate, budget, hasVariances, explain, names }) => (
+const Totals = ({ estimate, budget, hasVariances, isShort, explain, names }) => (
   <>
     <td>
       <Calc of={() => explain.forecast(names)}>{dollars(estimate)}</Calc>
     </td>
     {hasVariances && <td className="overage" />}
     <td>
-      <Calc of={() => explain.buffer(names)}>{dollars(budget - estimate)}</Calc>
+      <Calc of={() => explain.buffer(names)}>{gap(isShort, budget, estimate)}</Calc>
     </td>
     <td>
       <Calc of={() => explain.budget(names)}>{dollars(budget)}</Calc>

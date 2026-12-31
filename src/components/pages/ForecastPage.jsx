@@ -81,7 +81,7 @@ export default function ForecastPage({
         <p className="muted small as-of">
           As of {todayFor(company).label}.{' '}
           {company.isNew
-            ? 'There’s no usage yet, so every number is an estimate.'
+            ? 'There’s no usage yet. Seat fees are set prices, and everything else is an estimate.'
             : `Includes actual usage through ${monthLabel(company.lastActual)}.`}
         </p>
         <Drivers company={company} plan={plan} drivers={drivers} onOpen={open} onPlan={setPlan} />

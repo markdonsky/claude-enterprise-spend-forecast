@@ -10,10 +10,10 @@ This prototype connects those decisions in a single workflow: forecast spend, es
 
 The prototype opens with **Already using Claude**, a fictional company with 1,000 people and 13 agents. The sample data is set on February 1, 2027, providing one month of actual usage against which to track the Q1 forecast.
 
-1. **Identify a budget risk.** Open **Q1 2027**, then **Track**. The quarter is projected to exceed its budget by $34,519, largely because one agent performed four times its expected workload in January.
+1. **Identify a budget risk.** Open **Q1 2027**, then **Track**. The quarter is projected to exceed its budget by $33,519, largely because one agent performed four times its expected workload in January.
 2. **Plan the next quarter.** Open **Q2 2027**. The projected spend is $1,044,185, with agents accounting for approximately two-thirds of the total.
 3. **Explore a change.** Select **Add a change** and describe a planned change in natural language, such as “10 people join Engineering in April.” See how it affects the forecast.
-4. **Establish a budget.** Open **Budget** and choose a buffer. Historical testing shows how often that buffer would have been sufficient. If the proposed budget is below the forecast, the prototype identifies who could run out of budget and requires confirmation before approval.
+4. **Establish a budget.** Open **Budget** and choose a buffer. Tests on past periods show how often that buffer would have been enough. They use the actual number of people, so they test usage and costs, not a hiring plan. If the proposed budget is below the forecast, the prototype identifies who could run out of budget and requires confirmation before approval.
 
 Then switch to **New to Claude** to explore how an organization without usage history can establish its first forecast and budget.
 
@@ -38,7 +38,7 @@ In production, forecasts would be calibrated against each customer’s actual us
 
 The prototype deliberately avoids assigning statistical confidence levels that the available data cannot support.
 
-Instead, it reports observed historical performance, such as “enough in 5 of these 6 tests.” Six observations are insufficient to establish a reliable probability, and a new customer has no historical observations at all.
+Instead, it reports observed historical performance, such as “enough in 5 of these 6 sample tests.” Six observations are insufficient to establish a reliable probability, and a new customer has no historical observations at all.
 
 With sufficient historical data across customers and quarters, forecast ranges could be empirically calibrated to show how frequently actual spend falls within them.
 

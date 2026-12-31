@@ -50,6 +50,8 @@ The sample’s next quarter is two months ahead, so its buffer comes from the fi
 
 A stricter test would use only what was known on the date of the original forecast: usage data, deployment plans, and assumptions. That’s the test proposed in the two-pager’s validation plan, and it isn’t built yet.
 
+**Agents with no history.** Past forecasts can’t say how far off a new agent’s cost could be, because it has no history to test. So each new agent widens the range by 45% of its own cost, in both directions, the same allowance used for agents when an organization has no history at all (see the SWE-bench check above). An agent moved to a different model adds 45% of its cost too. An agent that’s both new and on a different model counts once. Entering an agent’s own cost per task removes its allowance, and an agent that does no work adds nothing. The forecast itself doesn’t change.
+
 To check that an average is a fair way to forecast agents, I looked at the published cost of 5,700 coding tasks from [SWE-bench](https://github.com/SWE-bench/experiments), across nine Claude models. A benchmark from the same agent and model was typically off by 11%. One from a different or older model was off by 45%, but 20 of a team’s own tasks brought that down to 13%. These are coding tasks only, so other agents could vary more.
 
 ## A new organization
@@ -62,7 +64,7 @@ To check that an average is a fair way to forecast agents, I looked at the publi
 - **The descriptions are mine,** and so are the two levels between light, typical, and heavy.
 - **Heavy users** are an estimate, using the share of heavy users in the made-up sample organization. The forecast doesn’t depend on it, because the cost comes from the level you chose.
 - **Usage ramps up** over three months, in equal steps: 33%, 67%, and 100%. That’s a placeholder assumption. You can choose right away, 3, 6, or 12 months.
-- **The range** is 25% higher or lower for people, and 45% for agents.
+- **The range** is 25% higher or lower for people, and 45% for agents. These are planning assumptions, not measured error rates. The range assumes people’s usage and each agent don’t all go up at once, so it’s the square root of the sum of their squares, not their total. If everything ran high at once, spend could go above it, and the page shows that amount too. Seat fees are set prices and don’t vary.
 - **The recommended budget** is the high end of that range. With no history to show how likely a smaller buffer is to be enough, that’s my assumption. The page shows what it would add if one group used 25% more than planned, or one agent 45% more, and whether the buffer covers it. The recommended budget covers each of these on its own, because it allows for the same amounts.
 
 ## Where each number comes from

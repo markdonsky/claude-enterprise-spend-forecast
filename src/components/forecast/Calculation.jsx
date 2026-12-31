@@ -1,4 +1,12 @@
-import { newModelParts, overBy, testActual, testForecast } from '../../model/explain.js';
+import {
+  newAgentParts,
+  newModelParts,
+  overBy,
+  rangeParts,
+  testActual,
+  testForecast,
+  togetherParts,
+} from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { BENCHMARKS } from '../../data/benchmarks.js';
 import { dollars, missPercent, plural } from '../../lib/format.js';
@@ -25,23 +33,32 @@ export default function Calculation({ company, range, parts }) {
         </li>
         {tests.length > 0 ? (
           <li>
-            <b>Accuracy:</b> Past forecasts are recreated using only the data available at the time,
-            then compared with actual spend. The results set the high estimate and how likely a
-            budget is to cover your spend. Each one uses the actual number of people.
+            <b>Accuracy:</b> Past forecasts are recreated from the usage data available at the time,
+            then compared with actual spend. Each one uses the actual number of people, so these
+            tests check how well usage and costs were forecast, not a hiring plan. The results set
+            the high estimate. They come from sample data, and a few overlapping periods are too few
+            to give a probability.
           </li>
         ) : (
           <li>
             <b>High estimate:</b> Spend has usually been higher than past forecasts, especially for
             later months. The high estimate allows for the same difference. There isn’t enough
-            history to show how likely a budget is to cover your spend.
+            history to test a forecast this far ahead.
           </li>
         )}
-        {range.added > 0 && (
+        {range.addedModel > 0 && (
           <li>
             <b>Model changes:</b> The cost of an agent on a new model is estimated from list prices,
             so the high estimate includes another{' '}
-            <Calc of={newModelParts(range)}>{dollars(range.added)}</Calc> until there’s an actual
-            cost.
+            <Calc of={newModelParts(range)}>{dollars(range.addedModel)}</Calc> until there’s an
+            actual cost.
+          </li>
+        )}
+        {range.addedNew > 0 && (
+          <li>
+            <b>New agents:</b> A new agent’s cost comes from a benchmark, not your history, so the
+            range is <Calc of={newAgentParts(range)}>{dollars(range.addedNew)}</Calc> wider each
+            way. Enter an agent’s own cost per task to remove this.
           </li>
         )}
       </ol>
@@ -151,11 +168,25 @@ function UntestedCalculation({ range, parts }) {
           . Agent costs are estimates until your agents have run.
         </li>
         <li>
-          <b>Range:</b> Usage per person could be 25% higher or lower, which matches Anthropic’s
-          range for developers. Each agent’s cost could be 45% higher or lower, which is the typical
-          difference between a benchmark and a team’s own cost. The range assumes they don’t all
-          differ in the same direction. It doesn’t cover changes to the number of people or how much
-          agents do. After a few months, it uses your own history instead.
+          <b>Range:</b> A planning assumption, not a measurement. Usage per person could be 25%
+          higher or lower, the width of Anthropic’s range for developers. Each agent’s cost could be
+          45% higher or lower, the typical difference between a benchmark and a team’s own cost in a
+          check of coding tasks. Seat fees are set prices.
+          {range.together && (
+            <>
+              {' '}
+              The range assumes these don’t all go up at once, so its exact high is{' '}
+              <Calc of={() => rangeParts(range, true)}>{dollars(range.high)}</Calc>. If they all
+              went up at once, spend would be{' '}
+              <Calc of={() => togetherParts(range)}>{dollars(range.together.high)}</Calc>.
+            </>
+          )}{' '}
+          It doesn’t cover changes to the number of people or how much agents do.
+        </li>
+        <li>
+          <b>In the product:</b> As your own usage comes in, the forecast and range would come from
+          it instead. This prototype shows that with two sample organizations, one with no usage and
+          one with a year of it.
         </li>
       </ol>
     </section>

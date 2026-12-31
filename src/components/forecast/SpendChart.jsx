@@ -132,8 +132,10 @@ export default function SpendChart({ company, period, result, usual, range, budg
       <AxisLabels ticks={ticksFor(points)} />
       {range?.isUntested && (
         <p className="chart-note">
-          Usage per person could be 25% higher or lower, and each agent’s cost could be 45% higher
-          or lower. After a few months, the range uses your own history.
+          An assumed range: usage per person could be 25% higher or lower
+          {range.together
+            ? ', and each agent’s cost 45% higher or lower. If both ran high at once, spend could go above it.'
+            : '.'}
         </p>
       )}
       {upward && !isFinished && (
@@ -203,7 +205,7 @@ function Bar({ point, left, width, y, upward, label, hasValue, rangeLabel }) {
           className={`range-value num ${rangeLabel}`}
           style={{ left: `${left}%`, bottom: height(Math.max(range[1], budget ?? 0)) }}
         >
-          {label(roundEstimate(range[1]))}
+          {label(roundEstimate(range[1], 'up'), 'up')}
         </span>
       )}
     </>
@@ -215,7 +217,7 @@ function Bar({ point, left, width, y, upward, label, hasValue, rangeLabel }) {
  * dollars shown always add up.
  */
 function Tooltip({ point, left, upward, why }) {
-  const estimate = (value) => shortDollars(roundEstimate(value));
+  const estimate = (value, way) => shortDollars(roundEstimate(value, way));
   const before = point.usual ?? point;
   const [total, usual, agents] = [point.total, before.total, before.agents].map(Math.round);
   const parts = [
@@ -228,8 +230,11 @@ function Tooltip({ point, left, upward, why }) {
   if (point.range)
     others.push(
       upward
-        ? ['High estimate', estimate(point.range[1])]
-        : ['Estimated range', `${estimate(point.range[0])} to ${estimate(point.range[1])}`],
+        ? ['High estimate', estimate(point.range[1], 'up')]
+        : [
+            'Estimated range',
+            `${estimate(point.range[0], 'down')} to ${estimate(point.range[1], 'up')}`,
+          ],
     );
   const row = ([name, value], className) => (
     <div key={name} className={className}>

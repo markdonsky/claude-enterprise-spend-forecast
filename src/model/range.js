@@ -11,9 +11,13 @@ const ENOUGH_TESTS = 5;
 /** How far off a cost per task was after moving to a different model, from the check in METHOD.md. */
 export const NEW_MODEL_MISS = 0.45;
 
-/** Agents on a different model, unless someone entered what they'll cost. */
-const newToModel = ({ agentModels = {}, agentCosts = {} }) =>
-  Object.keys(agentModels).filter((name) => agentCosts[name] == null);
+/** New agents, which start from a benchmark, unless someone entered what they'll cost. */
+const newOnBenchmark = ({ newAgents = {}, agentCosts = {} }) =>
+  Object.keys(newAgents).filter((name) => agentCosts[name] == null);
+
+/** Agents on a different model, unless someone entered what they'll cost. A new agent counts once, as new. */
+const newToModel = ({ agentModels = {}, agentCosts = {}, newAgents = {} }) =>
+  Object.keys(agentModels).filter((name) => agentCosts[name] == null && !newAgents[name]);
 
 /** The steady rise that best fits the furthest misses, by how many months ahead they were. */
 function riseWithDistance(company, furthest) {
@@ -41,6 +45,8 @@ export function forecastRange(company, result, weights, plan = {}) {
       estimate,
       spent,
       added: 0,
+      addedModel: 0,
+      addedNew: 0,
       low: estimate,
       high: estimate,
       months: result.total.map((amount) => [amount, amount]),
@@ -49,8 +55,9 @@ export function forecastRange(company, result, weights, plan = {}) {
   const tests = pastTests(company, left[0] - lastActual, left.length);
   const isTested = tests.length >= ENOUGH_TESTS;
 
-  // An agent on a different model has no history there, so its own spend could be further off.
-  const unsure = result.total.map(
+  // An agent on a different model has no history there, and a new agent has none at all, so their own spend
+  // could be further off than past forecasts were.
+  const onNewModel = result.total.map(
     (_, month) =>
       NEW_MODEL_MISS *
       sum(
@@ -59,7 +66,14 @@ export function forecastRange(company, result, weights, plan = {}) {
           .map((name) => result.agents[name].total[month]),
       ),
   );
-  const added = totalFor(unsure, open);
+  const onBenchmark = result.total.map(
+    (_, month) =>
+      AGENT_MISS * sum(newOnBenchmark(plan).map((name) => result.agents[name]?.total[month] ?? 0)),
+  );
+  const unsure = onNewModel.map((amount, month) => amount + onBenchmark[month]);
+  const addedModel = totalFor(onNewModel, open);
+  const addedNew = totalFor(onBenchmark, open);
+  const added = addedModel + addedNew;
 
   // The range widens with distance. When there are enough tests, it adds up to their furthest misses.
   const edge = (furthest) => {
@@ -85,6 +99,8 @@ export function forecastRange(company, result, weights, plan = {}) {
     spent,
     finished,
     added,
+    addedModel,
+    addedNew,
     low: sum(inPeriod.map((month) => months[month][0])),
     high: sum(inPeriod.map((month) => months[month][1])),
     months,
@@ -109,7 +125,15 @@ function untestedRange(result, inPeriod, estimate) {
     return [amount - miss, amount + miss];
   });
   const [low, high] = [0, 1].map((end) => sum(inPeriod.map((month) => months[month][end])));
-  return { tests: [], isUntested: true, estimate, spent: 0, added: 0, low, high, months };
+  // If people's usage and every agent all ran high in the same months, which the range doesn't cover.
+  const people = sum(inPeriod.map((month) => result.userSpend[month])) * USAGE_MISS;
+  const agents =
+    sum(Object.values(result.agents).flatMap(({ total }) => inPeriod.map((m) => total[m]))) *
+    AGENT_MISS;
+  // With only one kind of cost, running high at once is the range's own high end, so there's nothing to add.
+  const isMixed = estimate + people + agents > high + 1;
+  const together = isMixed ? { people, agents, high: estimate + people + agents } : null;
+  return { tests: [], isUntested: true, estimate, spent: 0, added: 0, low, high, months, together };
 }
 
 /** Three figures, rounded up, so a budget still covers what it says it does. */

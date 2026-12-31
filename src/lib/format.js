@@ -24,11 +24,15 @@ export const signedDollars = (value) =>
 export const shortDollars = (value) =>
   Math.abs(value) >= 1e7 ? `$${(value / 1e6).toFixed(1)}M` : dollars(value);
 
-/** Rounds an estimate, so a range doesn't look more exact than it is. */
-export function roundEstimate(value) {
+/**
+ * Rounds an estimate to a readable step. A range rounds outward, its low end down and its high end up, so the
+ * amount shown never understates a ceiling or overstates a floor.
+ */
+export function roundEstimate(value, way = 'nearest') {
   const size = Math.abs(value);
   const step = size >= 1e7 ? 1e5 : size >= 2e4 ? 1e3 : 100;
-  return Math.round(value / step) * step;
+  const round = { nearest: Math.round, down: Math.floor, up: Math.ceil }[way];
+  return round(value / step - (way === 'up' ? 1e-9 : way === 'down' ? -1e-9 : 0)) * step;
 }
 
 export const curlyQuotes = (text) =>
@@ -61,9 +65,12 @@ export const axisDollars = (value) =>
  */
 export function dollarLabels(values) {
   if (Math.max(...values) < 1e4) return dollars;
-  const short = (extra) => (value) => {
+  // A high estimate passes way 'up', so its short label never shows less than the amount.
+  const short = (extra) => (value, way) => {
     const [size, unit, digits] = value >= 9.995e5 ? [1e6, 'M', 2] : [1e3, 'K', 0];
-    return value < 1e3 ? dollars(value) : `$${(value / size).toFixed(digits + extra)}${unit}`;
+    const places = 10 ** (digits + extra);
+    const scaled = way === 'up' ? Math.ceil((value / size) * places - 1e-9) / places : value / size;
+    return value < 1e3 ? dollars(value) : `$${scaled.toFixed(digits + extra)}${unit}`;
   };
   const amounts = [...new Set(values.map(Math.round))];
   const isClear = (label) => new Set(amounts.map(label)).size === amounts.length;

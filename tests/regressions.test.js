@@ -3,12 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { companyFor } from '../src/data/companies.js';
 import { NEW_CUSTOMER } from '../src/data/newCustomer.js';
 import { axisFor } from '../src/lib/chart.js';
-import { axisDollars, dollarLabels } from '../src/lib/format.js';
+import { axisDollars, dollarLabels, roundEstimate } from '../src/lib/format.js';
 import { sum } from '../src/lib/math.js';
-import { addNewAgent, renameNewAgent } from '../src/model/agentPlan.js';
+import {
+  addNewAgent,
+  renameNewAgent,
+  setAgentCost,
+  setAgentModel,
+} from '../src/model/agentPlan.js';
 import { typicalUse } from '../src/model/breakdown.js';
-import { allOverPlan, usingMore } from '../src/model/bufferCheck.js';
-import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
+import {
+  budgetParts as budgetExplained,
+  difference,
+  looksOff,
+  overBy,
+} from '../src/model/explain.js';
+import { allOverPlan, sharesShort, usingMore } from '../src/model/bufferCheck.js';
+import { budgetParts, changeBudget, draftBudget, shortfall } from '../src/model/budgets.js';
 import {
   growthDrivers,
   changesByRow,
@@ -31,7 +42,7 @@ import { tabStatus } from '../src/components/shared/Tabs.jsx';
 import { summarize, withNote } from '../src/components/pages/ForecastList.jsx';
 import { modelEffect, setShares } from '../src/model/mix.js';
 import { addNewGroup, addUsers } from '../src/model/people.js';
-import { forecastRange } from '../src/model/range.js';
+import { AGENT_MISS, forecastRange } from '../src/model/range.js';
 import { readChanges } from '../src/model/readChanges.js';
 import { SPEND_GOAL } from '../src/model/readExpected.js';
 import { firstPlan } from '../src/model/rollout.js';
@@ -52,8 +63,8 @@ describe('moving a difference so far into the months left', () => {
   const moved = trackBudget({ company, budget, result, carries: true });
   const running = ({ rows }, i) => sum(rows.slice(0, i + 1).map((row) => row.spend - row.budget));
 
-  it('starts from January going $8,589 over', () => {
-    expect(approved.gap).toBeCloseTo(8589, -1);
+  it('starts from January going $8,286 over', () => {
+    expect(approved.gap).toBeCloseTo(8286, -1);
     expect(running(approved, 0)).toBeCloseTo(approved.gap, 6);
   });
   it('leaves nothing over in January once its budget matches what was spent', () => {
@@ -590,5 +601,156 @@ describe('what drives growth', () => {
     expect(after.history.total + after.yours.total).toBeCloseTo(after.total, 2);
     const ids = new Set(after.yours.rows.map(({ id }) => id));
     expect(ids.size).toBe(after.yours.rows.length);
+  });
+});
+
+describe('QA-09: a new agent widens the range by its own uncertainty', () => {
+  const weights = periodWeights(periodFrom(3, 3));
+  const withAgent = (tasks, plan = q2) =>
+    addNewAgent(company, plan, {
+      name: 'Experimental new agent',
+      benchmark: 'Other agent',
+      tasks,
+      start: 3,
+    });
+  const rangeOf = (plan) => forecastRange(company, forecast(company, plan), weights, plan);
+  const base = rangeOf(q2);
+  const agentCost = (plan) =>
+    totalFor(forecast(company, plan).agents['Experimental new agent'].total, weights);
+
+  it('adds nothing for an agent that does no work', () => {
+    const range = rangeOf(withAgent(0));
+    expect(range.addedNew).toBe(0);
+    expect(range.high - range.estimate).toBeCloseTo(base.high - base.estimate, 0);
+  });
+
+  it('adds 45% of the agent’s cost to each end, so a bigger agent widens the range more', () => {
+    for (const tasks of [1000, 100000, 1000000]) {
+      const plan = withAgent(tasks);
+      const range = rangeOf(plan);
+      expect(range.addedNew).toBeCloseTo(AGENT_MISS * agentCost(plan), 0);
+      expect(range.estimate - range.low).toBeGreaterThanOrEqual(range.addedNew - 1);
+    }
+    const small = rangeOf(withAgent(1000));
+    const large = rangeOf(withAgent(1000000));
+    expect(large.high / large.estimate).toBeGreaterThan(small.high / small.estimate);
+  });
+
+  it('adds nothing once someone enters the agent’s own cost per task', () => {
+    const plan = setAgentCost(withAgent(100000), 'Experimental new agent', 2);
+    expect(rangeOf(plan).addedNew).toBe(0);
+  });
+
+  it('counts a new agent on a different model once, as new', () => {
+    const plan = withAgent(100000);
+    const moved = setAgentModel(company, plan, 'Experimental new agent', 0);
+    const range = rangeOf(moved);
+    expect(range.addedModel).toBe(0);
+    expect(range.addedNew).toBeCloseTo(AGENT_MISS * agentCost(moved), 0);
+  });
+
+  it('leaves the forecast itself the same', () => {
+    expect(rangeOf(withAgent(0)).estimate).toBeCloseTo(base.estimate, 6);
+  });
+});
+
+describe('QA-14: a range rounds outward', () => {
+  it('rounds a high end up and a low end down, at every step size', () => {
+    for (const value of [999, 1000, 1001, 19999, 20001, 32250, 99999, 999999, 1000001, 10000001]) {
+      expect(roundEstimate(value, 'up')).toBeGreaterThanOrEqual(value);
+      expect(roundEstimate(value, 'down')).toBeLessThanOrEqual(value);
+    }
+    expect(roundEstimate(32250, 'up')).toBe(33000);
+    expect(roundEstimate(21750, 'down')).toBe(21000);
+    expect(roundEstimate(33000, 'up')).toBe(33000);
+  });
+
+  it('never shows a short high label below its amount', () => {
+    const label = dollarLabels([10800, 10400, 30000]);
+    expect(label(10400, 'up')).toBe('$11K');
+    expect(label(10400)).toBe('$10K');
+    expect(dollarLabels([1234567, 2e6])(1234567, 'up')).toBe('$1.24M');
+  });
+});
+
+describe('QA-16: a range with no history says what it leaves out', () => {
+  const plan = addNewAgent(NEW_CUSTOMER, small, {
+    name: 'Outreach',
+    benchmark: 'Other agent',
+    tasks: 1000,
+    start: 0,
+  });
+  const result = forecast(NEW_CUSTOMER, plan);
+  const weights = periodWeights(firstQuarter);
+  const range = forecastRange(NEW_CUSTOMER, result, weights, plan);
+
+  it('shows spend if usage and every agent ran high at once, above the range', () => {
+    const people = totalFor(result.userSpend, weights) * 0.25;
+    const agents = totalFor(result.agents.Outreach.total, weights) * 0.45;
+    expect(range.together.high).toBeCloseTo(range.estimate + people + agents, 6);
+    expect(range.together.high).toBeGreaterThan(range.high);
+  });
+});
+
+describe('QA-19: explanations add up as shown', () => {
+  it('subtracts the amounts as shown in a percentage’s explanation', () => {
+    const { lines } = overBy('Actual', 269647.4, 'Forecast', 219853.6, '23%');
+    const [spend, forecast, gap] = lines.map(({ value }) => value);
+    expect(gap).toBe(Math.round(spend) - Math.round(forecast));
+  });
+
+  it('notes rounding when a difference’s lines don’t add up exactly', () => {
+    expect(looksOff(difference('Actual', 269647.4, 'Forecast', 219853.6))).toBe(true);
+    expect(looksOff(difference('Actual', 269647, 'Forecast', 219853))).toBe(false);
+  });
+});
+
+describe('QA-13: a budget below its forecast shows a shortfall', () => {
+  const { budget } = approvedForecast(before, 1);
+  const short = { ...budget, ...changeBudget(budget, budget, { amount: budget.forecast - 50000 }) };
+  const names = Object.keys(short.split);
+
+  it('explains the shortfall as the forecast less the budget, a positive amount', () => {
+    const { lines, total, note } = budgetExplained(short).buffer(names);
+    expect(lines[0].label).toBe('Forecast');
+    expect(total).toBeCloseTo(50000, 0);
+    expect(note).toMatch(/doesn’t cover/);
+  });
+
+  it('still explains a buffer above the forecast as the budget less the forecast', () => {
+    const { lines, total } = budgetExplained(budget).buffer(names);
+    expect(lines[0].label).toBe('Budget');
+    expect(total).toBeCloseTo(budget.amount - budget.forecast, 0);
+  });
+});
+
+describe('QA-10: a share can fall short even when the total covers a case', () => {
+  // The report's example: people $27,000 and an agent $6,000, with a $39,000 budget.
+  const budget = {
+    parts: [
+      { name: 'Everyone else', forecast: 27000 },
+      { name: 'Outreach', forecast: 6000 },
+    ],
+    split: { 'Everyone else': 30962, Outreach: 8038 },
+  };
+  const bars = [
+    { name: 'Everyone else', before: 33000, after: 33000 + 21000 * 0.25 },
+    { name: 'Outreach', before: 33000, after: 33000 + 6000 * 0.45 },
+  ];
+
+  it('names each share that’s short, and by how much', () => {
+    const short = sharesShort(bars, budget, 6000);
+    expect(short.map(({ name }) => name)).toEqual(['Everyone else', 'Outreach']);
+    expect(short[0].short).toBeCloseTo(1288, 0);
+    expect(short[1].short).toBeCloseTo(662, 0);
+  });
+
+  it('leaves out a case the total doesn’t cover, which is already said', () => {
+    expect(sharesShort(bars, budget, 3000).map(({ name }) => name)).toEqual(['Outreach']);
+  });
+
+  it('says nothing when every share covers its own case', () => {
+    const roomy = { ...budget, split: { 'Everyone else': 33000, Outreach: 9000 } };
+    expect(sharesShort(bars, roomy, 9000)).toEqual([]);
   });
 });

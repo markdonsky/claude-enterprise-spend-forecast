@@ -90,7 +90,8 @@ export const overBy = (spendLabel, spend, forecastLabel, forecast, result, note)
   lines: [
     line(spendLabel, spend),
     line(forecastLabel, forecast),
-    line('Difference', spend - forecast),
+    // From the amounts as shown, so the three lines add up. The percentage uses the exact amounts.
+    line('Difference', Math.round(spend) - Math.round(forecast)),
   ],
   label: 'Difference ÷ forecast',
   result,
@@ -205,7 +206,7 @@ export function pastPeriodsParts(bars, room) {
     lines: bars.map((bar) => line(bar.name, isEnough(bar) ? 'Enough' : 'Too small')),
     label: 'Tests this budget covers',
     result: `${count(bars.filter(isEnough).length)} of ${count(bars.length)}`,
-    note: 'The forecast was run on past months, as if they hadn’t happened yet, and compared with what was really spent.',
+    note: 'The forecast was run on past months, as if they hadn’t happened yet, and compared with what was really spent. It used the actual number of people, so it tests usage and costs, not a hiring plan. The data is a sample.',
   };
 }
 
@@ -242,6 +243,14 @@ export const bufferAmount = (amount, forecast) => ({
   label: 'Buffer',
 });
 
+/** How far one share of the budget is from covering its own case. */
+export const shareShortParts = ({ name, extra, room }) => ({
+  lines: [line(`If ${name} goes over plan`, extra), line(`${name}’s own buffer`, -room)],
+  total: extra - room,
+  label: 'Short',
+  note: 'If spend limits follow each share of the budget, this one would be reached first. The rest of the budget has room to move here.',
+});
+
 /** Whether the budget covers every group and agent going over plan at the same time. */
 export const allAtOnceParts = (extra, buffer) => ({
   lines: [line('Buffer', buffer), line('Extra spend if all go over plan at once', -extra)],
@@ -262,14 +271,37 @@ export function usingMoreParts(bars, room) {
 }
 
 /** What the high estimate adds for agents on a different model, which have no actual cost there yet. */
-export const newModelParts = ({ added }) => ({
+export const newModelParts = ({ addedModel }) => ({
   lines: [
-    line('Forecast for agents on a new model', added / NEW_MODEL_MISS),
+    line('Forecast for agents on a new model', addedModel / NEW_MODEL_MISS),
     line('Could be off by', sharePercent(NEW_MODEL_MISS)),
   ],
   label: `Forecast × ${sharePercent(NEW_MODEL_MISS)}`,
-  result: dollars(added),
+  result: dollars(addedModel),
   note: 'A cost from a different model was typically 45% off in a check of published coding tasks. Only months that haven’t ended count.',
+});
+
+/** Spend if people's usage and every agent all ran high at once, which the range doesn't cover. */
+export const togetherParts = ({ estimate, together }) => ({
+  lines: [
+    line('Forecast', estimate),
+    line(`Usage per person ${sharePercent(USAGE_MISS)} higher`, together.people),
+    line(`Every agent ${sharePercent(AGENT_MISS)} higher`, together.agents),
+  ],
+  label: 'All higher at once',
+  result: dollars(together.high),
+  note: 'Seat fees are set prices, so they don’t change.',
+});
+
+/** What the range adds, both ways, for new agents, whose cost is a benchmark until they run. */
+export const newAgentParts = ({ addedNew }) => ({
+  lines: [
+    line('Forecast for new agents', addedNew / AGENT_MISS),
+    line('Could be off by', sharePercent(AGENT_MISS)),
+  ],
+  label: `Forecast × ${sharePercent(AGENT_MISS)}`,
+  result: dollars(addedNew),
+  note: 'A new agent’s cost comes from a benchmark, not your own history. An agent’s cost was typically 45% off when another team’s agent stood in for it, the same allowance used with no history at all. Entering your own cost per task removes this. Only months that haven’t ended count.',
 });
 
 /** The high estimate, or both ends of the range. The amounts shown are rounded. */
@@ -280,7 +312,7 @@ export function worstMiss({ tests, estimate, spent, added, high }) {
 
 export function rangeParts(range, isRange) {
   const { estimate, spent, added, high, low, tests, isUntested } = range;
-  const shown = (value) => dollars(roundEstimate(value));
+  const shown = (value, way) => dollars(roundEstimate(value, way));
   if (isRange && !isUntested)
     return {
       lines: [
@@ -288,16 +320,16 @@ export function rangeParts(range, isRange) {
         line('It could be lower by', estimate - low),
         line('It could be higher by', high - estimate),
       ],
-      label: 'Range, rounded',
-      result: `${shown(low)} to ${shown(high)}`,
-      note: 'Based on how far actual spend was from past forecasts.',
+      label: 'Range, rounded outward',
+      result: `${shown(low, 'down')} to ${shown(high, 'up')}`,
+      note: `Based on how far actual spend was from past forecasts.${range.addedNew > 0 ? ` New agents add ${dollars(range.addedNew)} each way, because their costs come from benchmarks.` : ''}${range.addedModel > 0 ? ` Agents on a new model add ${dollars(range.addedModel)} each way.` : ''}`,
     };
   if (isUntested)
     return {
       lines: [line('Forecast', estimate), line('It could be higher or lower by', high - estimate)],
-      label: 'Range, rounded',
-      result: `${shown(low)} to ${shown(high)}`,
-      note: 'Usage per person could be 25% off, and each agent’s cost could be 45% off. They’re unlikely to all be off in the same direction, so this is less than adding them up.',
+      label: 'Range, rounded outward',
+      result: `${shown(low, 'down')} to ${shown(high, 'up')}`,
+      note: 'Usage per person could be 25% off, and each agent’s cost could be 45% off. These are planning assumptions, not measurements. The range assumes they don’t all go up at once, so it’s less than adding them up. If they did, spend could be higher than this range.',
     };
   const extra = high - estimate - added;
   const open = estimate - spent;
@@ -310,10 +342,11 @@ export function rangeParts(range, isRange) {
           : 'Room for error',
         extra,
       ),
-      ...(added > 0 ? [line('Agents on a new model', added)] : []),
+      ...(range.addedModel > 0 ? [line('Agents on a new model', range.addedModel)] : []),
+      ...(range.addedNew > 0 ? [line('New agents, from benchmarks', range.addedNew)] : []),
     ],
-    label: 'High estimate, rounded',
-    result: shown(high),
+    label: 'High estimate, rounded up',
+    result: shown(high, 'up'),
     note: tests.length
       ? `Past forecasts made this far ahead were tested against actual spend. The worst was ${missPercent(extra / open)} over${spent ? `, so the months left, ${dollars(open)}, could run that far over` : ''}.`
       : 'Based on how far spend went over past forecasts, which grows for later months.',
@@ -360,7 +393,7 @@ export function agentRange([low, high], spend, result) {
       line('Quietest month so far', compared(low)),
       line('Busiest month so far', compared(high)),
     ],
-    label: 'Range, rounded',
+    label: 'Range, rounded outward',
     result,
     note: 'Each percentage compares that month with a steady trend. An agent on a newer model has a wider range.',
   };
@@ -410,17 +443,25 @@ export function budgetParts({ parts, split, plan, from, to, monthly, amount, for
         : listOf(own.map((part) => line(nameOf(part.name), part.forecast)));
     },
     buffer: (names) =>
-      difference(
-        'Budget',
-        amountOf(names),
-        'Forecast',
-        forecastOf(names),
-        !(forecast > 0)
-          ? 'With no forecast to go by, the budget is split evenly.'
-          : amount > forecast
-            ? 'More of the buffer goes where spend varies most.'
-            : undefined,
-      ),
+      amount < forecast
+        ? difference(
+            'Forecast',
+            forecastOf(names),
+            'Budget',
+            amountOf(names),
+            'The budget is less than the forecast. This is how much of the forecast it doesn’t cover.',
+          )
+        : difference(
+            'Budget',
+            amountOf(names),
+            'Forecast',
+            forecastOf(names),
+            !(forecast > 0)
+              ? 'With no forecast to go by, the budget is split evenly.'
+              : amount > forecast
+                ? 'More of the buffer goes where spend varies most.'
+                : undefined,
+          ),
     budget: (names) => budgetSum({ amount: amountOf(names), forecast: forecastOf(names) }),
     monthForecast: (i) => {
       const inThis = (test) => sum(parts.filter(test).map((part) => part.months[i]));

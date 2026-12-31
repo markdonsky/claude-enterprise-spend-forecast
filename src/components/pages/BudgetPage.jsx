@@ -69,8 +69,9 @@ export default function BudgetPage({
             The forecast is what you expect to spend. The budget is what{' '}
             {active.status === 'approved' ? 'was approved' : 'you ask to have approved'}.
           </b>{' '}
-          The difference is the buffer: room for spend that’s higher than expected, such as a busy
-          month or a new agent that catches on.
+          {budget.amount < budget.forecast
+            ? 'This budget is less than the forecast, so it doesn’t cover the spend you expect. The difference is the shortfall. See below for who could run short.'
+            : 'The difference is the buffer: room for spend that’s higher than expected, such as a busy month or a new agent that catches on.'}
         </p>
         {budget.to > budget.from && !active.isPast && (
           <p className="budget-story">
@@ -105,7 +106,7 @@ export default function BudgetPage({
               }
             />
             <BufferCheck
-              {...{ company, range, weights }}
+              {...{ company, range, weights, budget }}
               plan={active.plan}
               amount={budget.amount}
             />
@@ -320,8 +321,8 @@ function Buffer({ budget, range, onChoose, onAmount }) {
       {range.tests?.length > 0 && (
         <p className="muted">
           The forecast’s high estimate is{' '}
-          <Calc of={() => rangeParts(range)}>{dollars(roundEstimate(range.high))}</Calc>, if spend
-          runs as far over as the worst past forecast. Choose how much of that to cover.
+          <Calc of={() => rangeParts(range)}>{dollars(roundEstimate(range.high, 'up'))}</Calc>, if
+          spend runs as far over as the worst past forecast. Choose how much of that to cover.
         </p>
       )}
       {most > 0 && (
@@ -368,7 +369,10 @@ function Buffer({ budget, range, onChoose, onAmount }) {
           range.isUntested &&
           'The high estimate is recommended until there’s usage of your own.'}
         {range.tests.length > 0 && most > 0 && (
-          <span className="block">Recommended: enough in about 4 of 5 tests.</span>
+          <span className="block">
+            The recommendation comes from the past tests below. They show past results, not a
+            promise.
+          </span>
         )}
       </p>
       {isTyping ? (
@@ -381,7 +385,9 @@ function Buffer({ budget, range, onChoose, onAmount }) {
             onChange={(value) => onAmount(Math.round(value))}
           />
           <small>
-            Include your {dollars(forecast)} forecast. Anything above it is your buffer.
+            {amount < forecast
+              ? `Your forecast is ${dollars(forecast)}, so this leaves a shortfall of ${dollars(forecast - amount)}.`
+              : `Include your ${dollars(forecast)} forecast. Anything above it is your buffer.`}
           </small>
         </label>
       ) : (

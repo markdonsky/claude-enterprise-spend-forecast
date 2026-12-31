@@ -4,6 +4,7 @@ import {
   allAtOnceParts,
   budgetSum,
   bufferAmount,
+  shareShortParts,
   forecastParts,
   overPlanParts,
   overBy,
@@ -14,7 +15,13 @@ import {
 import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
 import { count, dollars, dollarsAndCents, missPercent } from '../../lib/format.js';
-import { allOverPlan, pastOverages, roomIn, usingMore } from '../../model/bufferCheck.js';
+import {
+  allOverPlan,
+  pastOverages,
+  roomIn,
+  sharesShort,
+  usingMore,
+} from '../../model/bufferCheck.js';
 import { forecast } from '../../model/forecast.js';
 import { AGENT_MISS, USAGE_MISS, budgetChoices } from '../../model/range.js';
 
@@ -45,7 +52,7 @@ const signed = (share) => {
 };
 
 /** Whether the buffer is enough: a bar for each past forecast, or each way to go over, and a line for the budget. */
-export default function BufferCheck({ company, plan, range, weights, amount }) {
+export default function BufferCheck({ company, plan, range, weights, amount, budget }) {
   const isPast = range.tests.length > 0;
   const bars = useMemo(
     () =>
@@ -81,7 +88,7 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
         </h3>
         <p className="muted">
           {isPast
-            ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one. Bars past the dashed line ran over a budget this size.`
+            ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one, using the actual number of people, so it tests usage and costs, not a hiring plan. Bars past the dashed line ran over a budget this size.`
             : 'Each bar shows your total spend if one group or agent goes over plan, and everything else stays the same. Agents get more room because their costs are harder to predict.'}
         </p>
         <Bars
@@ -95,7 +102,7 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
             <PastResult bars={bars} room={room} covered={covered} />
           ) : (
             <UsingMoreResult
-              {...{ bars, room, buffer }}
+              {...{ bars, room, buffer, budget }}
               allExtra={allOverPlan(company, plan, weights) - range.estimate}
               amount={amount}
               estimate={range.estimate}
@@ -107,7 +114,7 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
   );
 }
 
-/** "This budget would have been enough in 5 of these 6 tests. It would have been too small for Jun to Aug 2026." */
+/** "This budget would have been enough in 5 of these 6 sample tests. It would have been too small for Jun to Aug 2026." */
 function PastResult({ bars, room, covered }) {
   const missed = bars.filter(({ over }) => over > room + 1e-6).map(({ name }) => name);
   const all = bars.length;
@@ -115,20 +122,23 @@ function PastResult({ bars, room, covered }) {
   if (all === 1)
     return (
       <>
-        This budget would have been {covered ? 'enough' : 'too small'} in {tests('this test')}.
+        This budget would have been {covered ? 'enough' : 'too small'} in{' '}
+        {tests('this sample test')}.
       </>
     );
   if (!covered)
     return (
-      <>This budget would have been too small in {tests(`all ${count(all)} of these tests`)}.</>
+      <>
+        This budget would have been too small in {tests(`all ${count(all)} of these sample tests`)}.
+      </>
     );
   return (
     <>
       This budget would have been enough in{' '}
       {tests(
         covered === all
-          ? `all ${count(all)} of these tests`
-          : `${count(covered)} of these ${count(all)} tests`,
+          ? `all ${count(all)} of these sample tests`
+          : `${count(covered)} of these ${count(all)} sample tests`,
       )}
       .{missed.length > 0 && ` It would have been too small for ${listNames(missed)}.`}
     </>
@@ -139,7 +149,31 @@ function PastResult({ bars, room, covered }) {
  * Whether the buffer covers each group or agent going over plan, such as "Your $8,000 buffer covers Everyone else,
  * Developers, or Claude Tag, but not Claude Ship." If it covers them all at once, it says so.
  */
-function UsingMoreResult({ bars, room, buffer, allExtra, amount, estimate }) {
+function UsingMoreResult(props) {
+  const { bars, buffer, budget } = props;
+  const short = budget ? sharesShort(bars, budget, buffer) : [];
+  return (
+    <>
+      <UsingMoreTotal {...props} />
+      {short.length > 0 && (
+        <span className="block shares-short">
+          The total covers {short.length === 1 ? 'this case' : 'these cases'}, but not every share
+          does. If spend limits follow each share,{' '}
+          {short.map((item, i) => (
+            <span key={item.name}>
+              {i > 0 && (i === short.length - 1 ? (short.length > 2 ? ', and ' : ' and ') : ', ')}
+              {item.name} would be <Calc of={shareShortParts(item)}>{dollars(item.short)}</Calc>{' '}
+              short
+            </span>
+          ))}
+          . Move budget between them if one runs high.
+        </span>
+      )}
+    </>
+  );
+}
+
+function UsingMoreTotal({ bars, room, buffer, allExtra, amount, estimate }) {
   const isEnough = ({ over }) => over <= room + 1e-6;
   const enough = bars.filter(isEnough).map(({ name }) => name);
   const notEnough = bars.filter((bar) => !isEnough(bar)).map(({ name }) => name);
