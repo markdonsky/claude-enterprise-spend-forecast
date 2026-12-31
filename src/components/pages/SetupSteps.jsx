@@ -382,6 +382,7 @@ function ActiveAgents({ company, plan, period, active, onPlan }) {
   const effectOf = (name) =>
     result.agents[name].total[last] -
     forecast(company, resetAgent(company, plan, name)).agents[name].total[last];
+  const effect = sum(changed.map(effectOf));
   return (
     <>
       <p className="muted">
@@ -401,11 +402,20 @@ function ActiveAgents({ company, plan, period, active, onPlan }) {
       {changed.length > 0 && (
         <p className="agent-changes" role="status">
           <b>You changed {changed.length > 1 ? plural(changed.length, 'agent') : changed[0]}</b>,
-          which adds{' '}
-          <Calc of={() => listOf(changed.map((name) => ({ label: name, value: effectOf(name) })))}>
-            {dollars(Math.abs(sum(changed.map(effectOf))))}
-          </Calc>{' '}
-          {sum(changed.map(effectOf)) >= 0 ? 'to' : 'less in'} {monthName(last)}.{' '}
+          which{' '}
+          {Math.abs(effect) < 0.5 ? (
+            `doesn’t change ${monthName(last)}. `
+          ) : (
+            <>
+              {effect > 0 ? 'adds' : 'takes'}{' '}
+              <Calc
+                of={() => listOf(changed.map((name) => ({ label: name, value: effectOf(name) })))}
+              >
+                {dollars(Math.abs(effect))}
+              </Calc>{' '}
+              {effect > 0 ? 'to' : 'off'} {monthName(last)}.{' '}
+            </>
+          )}
           <button
             type="button"
             className="link"
@@ -486,6 +496,9 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
   const { tasks, most } = result.agents[name];
   const isCapped =
     !(name in plan.most) && Number.isFinite(most?.[last]) && tasks[last] >= most[last] - 0.5;
+  // The change itself says when it's held at the maximum, so the card doesn't say it twice.
+  const saysMost = what.some((text) => text.endsWith(', the maximum'));
+  const isSame = isChanged && Math.abs(later - usual[last]) < 0.5;
   return (
     <li className={[isOpen && 'is-open', isChanged && 'is-changed'].filter(Boolean).join(' ')}>
       <button type="button" aria-expanded={isOpen} onClick={onOpen}>
@@ -539,7 +552,7 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
           </Calc>
         </span>
       </div>
-      {isCapped && (
+      {isCapped && !saysMost && (
         <p className="agent-cap">
           Capped at {count(most[last])} {agentInfo(company, plan, name).items} a month
         </p>
@@ -550,12 +563,19 @@ function ActiveAgent({ company, plan, result, name, last, isOpen, onOpen, onPlan
             <span className="changed-tag">Changed</span> {what.join('. ')}
           </p>
           <p>
-            <Calc
-              of={difference(`${monthName(last)}, changed`, later, 'Recent trend', usual[last])}
-            >
-              {dollars(Math.abs(later - usual[last]))}
-            </Calc>{' '}
-            {later >= usual[last] ? 'more' : 'less'} in {monthName(last)} than its recent trend.{' '}
+            {isSame ? (
+              `No change in ${monthName(last)}${isCapped ? ', because it’s already at its maximum' : ''}. `
+            ) : (
+              <>
+                <Calc
+                  of={difference(`${monthName(last)}, changed`, later, 'Recent trend', usual[last])}
+                >
+                  {dollars(Math.abs(later - usual[last]))}
+                </Calc>{' '}
+                {later >= usual[last] ? 'more' : 'less'} in {monthName(last)} than its recent
+                trend.{' '}
+              </>
+            )}
             <button
               type="button"
               className="link"

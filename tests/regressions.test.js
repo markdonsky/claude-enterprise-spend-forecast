@@ -9,7 +9,15 @@ import { addNewAgent } from '../src/model/agentPlan.js';
 import { typicalUse } from '../src/model/breakdown.js';
 import { allOverPlan, usingMore } from '../src/model/bufferCheck.js';
 import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
-import { changesByRow, changesSoFar, removedChange, restoreEdit } from '../src/model/drivers.js';
+import {
+  growthDrivers,
+  changesByRow,
+  changesSoFar,
+  removedChange,
+  restoreEdit,
+} from '../src/model/drivers.js';
+import { setMaxWork, setWork } from '../src/model/agentPlan.js';
+import { listChanges } from '../src/model/changes.js';
 import { listEdits } from '../src/model/edits.js';
 import { forecast } from '../src/model/forecast.js';
 import { STARTING_PLAN, approvedForecast, pastForecast } from '../src/model/forecasts.js';
@@ -307,4 +315,30 @@ it('shows what a finished period actually spent in its summary cards', () => {
   const [spent, , track] = tabStatus({ company, active: past, forecast: 1, result: undefined });
   expect(spent.status).toBe('$1,414,630 spent');
   expect(track.status).toBe('$229,630 over');
+});
+
+describe('more work than an agent’s maximum', () => {
+  const name = 'Claude Ship';
+  const { most, total } = forecast(company, q2).agents[name];
+  const plan = setWork(q2, name, most[5] + 300);
+  const titles = (some) => listEdits(company, some).map(({ title }) => title);
+  const limit = `${name}: ${most[5].toLocaleString('en-US')} pull requests per month, the maximum`;
+
+  it('names the maximum, which is what the forecast uses', () => {
+    expect(titles(plan)).toEqual([limit]);
+    expect(forecast(company, plan).agents[name].tasks[5]).toBe(most[5]);
+    expect(forecast(company, plan).agents[name].total[5]).toBeCloseTo(total[5], 6);
+  });
+  it('says the same wherever the change is described', () => {
+    const weights = periodWeights(periodFrom(3, 3));
+    const wrong = (most[5] + 300).toLocaleString('en-US');
+    const result = forecast(company, plan);
+    expect(JSON.stringify(growthDrivers(company, plan, result, weights))).not.toContain(wrong);
+    expect(JSON.stringify(listChanges(company, plan, weights))).not.toContain(wrong);
+  });
+  it('keeps an amount below the maximum, and one that raises it', () => {
+    expect(titles(setWork(q2, name, 1500))).toEqual([`${name}: 1,500 pull requests per month`]);
+    const raised = setMaxWork(setWork(q2, name, 3000), name, 3000);
+    expect(titles(raised)).toContain(`${name}: 3,000 pull requests per month`);
+  });
 });

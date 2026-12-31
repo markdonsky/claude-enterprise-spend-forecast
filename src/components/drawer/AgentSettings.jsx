@@ -216,7 +216,7 @@ export default function AgentSettings({ company, plan, period, weights, name, on
           own={
             pace != null
               ? `Your own growth: ${percent(pace)} per month.`
-              : `Your own amount: ${count(plan.work[name] ?? work)} per month.`
+              : `Your own amount: ${count(Math.min(plan.work[name] ?? work, most ?? Infinity))} per month${most != null && plan.work[name] > most ? ', the maximum' : ''}.`
           }
           fields={
             <>

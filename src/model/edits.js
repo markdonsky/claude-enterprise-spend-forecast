@@ -4,6 +4,7 @@ import { TYPICAL_USE } from '../data/newCustomer.js';
 import { count, dollarsAndCents, plural } from '../lib/format.js';
 import { EVERYONE, MODELS } from './constants.js';
 import { removeExpected } from './expected.js';
+import { forecastAgent } from './forecast.js';
 import { growthName, setGrowth } from './growth.js';
 import {
   agentInfo,
@@ -40,6 +41,20 @@ export function modelsLabel({ value, access = 0 }) {
   return access === MODELS.length - 1
     ? `${MODELS[access].short} only`
     : `${MODELS[access].short} and below`;
+}
+
+/** The most an agent can do in the forecast's last month, once the people behind it have grown. Infinity for no maximum. */
+const mostAtEnd = (company, plan, name) => forecastAgent(company, plan, name).most[plan.span[1]];
+
+/**
+ * "2,000 pull requests per month", for work someone chose. If that's more than the agent can do, the forecast uses the
+ * maximum, so this does too: "2,100 pull requests per month, the maximum".
+ */
+export function workLabel(company, plan, name) {
+  const { items } = agentInfo(company, plan, name);
+  const work = plan.work[name];
+  const most = mostAtEnd(company, plan, name);
+  return `${count(Math.min(work, most))} ${items} per month${work > most ? ', the maximum' : ''}`;
 }
 
 /** [{ id, title, row, item, undo }]. `row` is what to open, and `undo` gives the plan without the change. */
@@ -131,9 +146,7 @@ export function listEdits(company, plan) {
   for (const name of new Set([...Object.keys(plan.work), ...Object.keys(plan.pace ?? {})])) {
     const rate = plan.pace?.[name];
     const what =
-      rate != null
-        ? `${percent(rate)} growth per month`
-        : `${count(plan.work[name])} ${agentInfo(company, plan, name).items} per month`;
+      rate != null ? `${percent(rate)} growth per month` : workLabel(company, plan, name);
     add(`work ${name}`, `${name}: ${what}`, agent(name), clearWork(plan, [name]));
   }
   for (const [name, most] of Object.entries(plan.most).filter(([name]) => isActive(name)))
