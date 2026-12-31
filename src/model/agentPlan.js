@@ -3,7 +3,7 @@ import { AGENTS, AGENT_BENCHMARKS, NEW_AGENTS, STARTER_BENCHMARKS } from '../dat
 import { count } from '../lib/format.js';
 import { clamp, roundCents } from '../lib/math.js';
 import { MODELS } from './constants.js';
-import { datesFrom, isDuring, uniqueName, without } from './plan.js';
+import { datesFrom, groupNames, isDuring, uniqueName, without } from './plan.js';
 import { monthName } from './time.js';
 
 export const agentNames = (company, plan) => [
@@ -230,7 +230,7 @@ export const setNewAgent = (plan, name, change) => ({
 
 export function addNewAgent(company, plan, agent) {
   const { name, benchmark, tasks, start = plan.span[0], department } = agent;
-  const unique = uniqueName(name, agentNames(company, plan));
+  const unique = uniqueName(name, [...agentNames(company, plan), ...groupNames(company, plan)]);
   const withAgent = { ...plan, newAgents: { ...plan.newAgents, [unique]: benchmark } };
   // Without a team, it goes to the one that usually has this kind of agent.
   const team = department === undefined ? {} : { department };
@@ -253,7 +253,11 @@ export const removeNewAgent = (plan, name) => ({
 export function renameNewAgent(company, plan, from, to) {
   const wanted = to.trim();
   if (!wanted || wanted === from) return { plan, name: from };
-  const name = uniqueName(wanted, agentNames(company, plan));
+  const others = [...agentNames(company, plan), ...groupNames(company, plan)];
+  const name = uniqueName(
+    wanted,
+    others.filter((other) => other !== from),
+  );
   const move = (byName) =>
     Object.fromEntries(
       Object.entries(byName).map(([key, value]) => [key === from ? name : key, value]),

@@ -91,7 +91,6 @@ export default function SpendLimitsPage({
     });
     setSaved(true);
   };
-  const reached = (kind, row) => stopDay(limits[kind][row.name] ?? Infinity, row.busy);
   const groups = mapped.groups.filter((row) =>
     row.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -107,12 +106,12 @@ export default function SpendLimitsPage({
   const total = sum(Object.values(limits.groups)) + sum(Object.values(limits.services));
   const isTooLow = !scope && limits.organization != null && limits.organization < total;
   /** When a limit would run out, if that's early enough to matter: at the forecast, or only in a busy month. */
-  const runsOut = (kind, row) => {
-    const limit = limits[kind][row.name] ?? Infinity;
+  const runsOut = (kind, row, from = limits) => {
+    const limit = from[kind][row.name] ?? Infinity;
     const usual = stopDay(limit, row.expected);
     if (usual && usual <= EARLY)
       return { day: usual, parts: forecastDay(limit, row.expected, `day ${usual}`) };
-    const busy = reached(kind, row);
+    const busy = stopDay(limit, row.busy);
     if (!busy || busy > EARLY) return null;
     return {
       day: busy,
@@ -131,14 +130,35 @@ export default function SpendLimitsPage({
       )
     );
   };
-  // The one that would run out first, whichever tab it's on.
+  // The organization's limit covers groups and services, not Claude Console, and stops all of them at once.
+  const covered = [...mapped.groups, ...mapped.services];
+  const organization = !scope &&
+    limits.organization != null && {
+      name: 'Your organization',
+      expected: sum(covered.map((row) => row.expected)),
+      busy: sum(covered.map((row) => row.busy)),
+      isAssumed: covered.some((row) => row.isAssumed),
+    };
+  const orgLimits = { organization: { 'Your organization': limits.organization } };
+  // The one that would run out first, whichever tab it's on. When it's a tie, the organization's limit stops
+  // everyone, so it comes first.
   const first = [
+    ...(organization
+      ? [
+          {
+            row: organization,
+            tab: null,
+            isOrganization: true,
+            ...runsOut('organization', organization, orgLimits),
+          },
+        ]
+      : []),
     ...mapped.groups.map((row) => ({ row, tab: 'Groups', ...runsOut('groups', row) })),
     ...mapped.services.map((row) => ({ row, tab: 'Services', ...runsOut('services', row) })),
     ...mapped.inConsole.map((row) => ({ row, tab: 'Services', ...runsOut('workspaces', row) })),
   ]
     .filter(({ day }) => day)
-    .sort((a, b) => a.day - b.day)[0];
+    .sort((a, b) => a.day - b.day || b.isOrganization - a.isOrganization)[0];
   const nowNote = (kind, row) =>
     before[kind]?.[row.name] != null &&
     before[kind][row.name] !== limits[kind][row.name] && (
@@ -209,15 +229,29 @@ export default function SpendLimitsPage({
           </p>
         )}
       </div>
-      {first && (
+      {first?.isOrganization ? (
         <p className="runs-out num" role="status">
-          <b>{first.row.name === NEW_AGENTS ? NOT_STARTED : first.row.name} would run out first,</b>{' '}
-          around <Calc of={first.parts}>day {first.day}</Calc>
+          <b>Your organization’s limit would stop everyone first,</b> around{' '}
+          <Calc of={first.parts}>day {first.day}</Calc>
           {first.isBusy
             ? ' of a busy month'
-            : `, because its forecast is ${dollars(first.row.expected)}`}
-          . To change its limit, go to {first.tab} below.
+            : `, because the usage it covers is forecast at ${dollars(first.row.expected)}`}
+          . This assumes spend is even across the month. Agents in Claude Console have their own
+          limits. To change it, see Organization spend limit below.
         </p>
+      ) : (
+        first && (
+          <p className="runs-out num" role="status">
+            <b>
+              {first.row.name === NEW_AGENTS ? NOT_STARTED : first.row.name} would run out first,
+            </b>{' '}
+            around <Calc of={first.parts}>day {first.day}</Calc>
+            {first.isBusy
+              ? ' of a busy month'
+              : `, because its forecast is ${dollars(first.row.expected)}`}
+            . To change its limit, go to {first.tab} below.
+          </p>
+        )
       )}
 
       <section className="card num" aria-label="Organization spend limit">

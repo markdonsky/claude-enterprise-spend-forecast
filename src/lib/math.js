@@ -19,8 +19,11 @@ export const addLists = (lists, length) => {
 
 /** Splits a whole number by weight, so the parts always add up to it exactly. */
 export function splitByWeight(weights, total) {
-  const weightTotal = sum(weights) || 1;
-  const exact = weights.map((weight) => (total * weight) / weightTotal);
+  // With nothing to weigh, such as a budget for a forecast of $0, each gets an even share, so none of it is lost.
+  const even = !(sum(weights) > 0);
+  const shares = even ? weights.map(() => 1) : weights;
+  const weightTotal = sum(shares);
+  const exact = shares.map((weight) => (total * weight) / weightTotal);
   const parts = exact.map(Math.floor);
   let left = Math.round(total - sum(parts));
   exact

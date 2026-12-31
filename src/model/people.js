@@ -2,6 +2,7 @@
 import { clamp, splitByWeight, sum } from '../lib/math.js';
 import { EVERYONE } from './constants.js';
 import { groupInfo, groupNames, openSpan, uniqueName } from './plan.js';
+import { agentNames } from './agentPlan.js';
 
 /** Users to add by the end of the forecast. */
 export function usersAdded(company, plan, name) {
@@ -51,7 +52,7 @@ export function addUsers(company, plan, name, add, start) {
 }
 
 export function addNewGroup(company, plan, { name, source, users, start }) {
-  const unique = uniqueName(name, groupNames(company, plan));
+  const unique = uniqueName(name, [...groupNames(company, plan), ...agentNames(company, plan)]);
   const withGroup = { ...plan, newGroups: { ...plan.newGroups, [unique]: source } };
   return { plan: addUsers(company, withGroup, unique, users, start), name: unique };
 }

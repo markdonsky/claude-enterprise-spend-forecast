@@ -5,7 +5,7 @@ import { NEW_CUSTOMER } from '../src/data/newCustomer.js';
 import { axisFor } from '../src/lib/chart.js';
 import { axisDollars, dollarLabels } from '../src/lib/format.js';
 import { sum } from '../src/lib/math.js';
-import { addNewAgent } from '../src/model/agentPlan.js';
+import { addNewAgent, renameNewAgent } from '../src/model/agentPlan.js';
 import { typicalUse } from '../src/model/breakdown.js';
 import { allOverPlan, usingMore } from '../src/model/bufferCheck.js';
 import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
@@ -20,10 +20,17 @@ import { setMaxWork, setWork } from '../src/model/agentPlan.js';
 import { listChanges } from '../src/model/changes.js';
 import { listEdits } from '../src/model/edits.js';
 import { forecast } from '../src/model/forecast.js';
-import { STARTING_PLAN, approvedForecast, pastForecast } from '../src/model/forecasts.js';
+import { addChanges } from '../src/model/planned.js';
+import {
+  STARTING_PLAN,
+  approvedForecast,
+  nextQuarter,
+  pastForecast,
+} from '../src/model/forecasts.js';
 import { tabStatus } from '../src/components/shared/Tabs.jsx';
+import { summarize, withNote } from '../src/components/pages/ForecastList.jsx';
 import { modelEffect, setShares } from '../src/model/mix.js';
-import { addUsers } from '../src/model/people.js';
+import { addNewGroup, addUsers } from '../src/model/people.js';
 import { forecastRange } from '../src/model/range.js';
 import { readChanges } from '../src/model/readChanges.js';
 import { SPEND_GOAL } from '../src/model/readExpected.js';
@@ -340,5 +347,219 @@ describe('more work than an agent’s maximum', () => {
     expect(titles(setWork(q2, name, 1500))).toEqual([`${name}: 1,500 pull requests per month`]);
     const raised = setMaxWork(setWork(q2, name, 3000), name, 3000);
     expect(titles(raised)).toContain(`${name}: 3,000 pull requests per month`);
+  });
+});
+
+// QA-01: resting the pointer on a forecast's amount in the list crashed the page, because its calculation is only
+// worked out when someone looks, and spreading it lost every line.
+describe('the forecast list’s amounts', () => {
+  it('explain every forecast, without crashing', () => {
+    // The sample's three: Q2 2027, a draft; Q1 2027, approved and under way; and 2026, complete.
+    const company = companyFor('february');
+    const forecasts = [
+      nextQuarter(company, 2),
+      approvedForecast(companyFor('small'), 1),
+      pastForecast(company),
+    ];
+    for (const item of forecasts) {
+      const { parts, amount } = summarize('february', item);
+      const shown = withNote(parts, 'A note.');
+      expect(Array.isArray(shown.lines)).toBe(true);
+      expect(shown.lines.length).toBeGreaterThan(0);
+      expect(shown.note).toContain('A note.');
+      if (shown.total != null) expect(shown.total).toBeCloseTo(amount, -1);
+    }
+  });
+});
+
+// QA-02: "Remove 10 people from Sales" added 10 people, because the reader only knew some words for leaving.
+describe('people who leave', () => {
+  const company = companyFor('february');
+  const plan = { ...STARTING_PLAN, span: [3, 5] };
+  const quarter = (result) => sum([3, 4, 5].map((month) => result.total[month]));
+  const before = quarter(forecast(company, plan));
+  const effectOf = (text) => {
+    const { items } = readChanges(text, company, plan);
+    return quarter(forecast(company, addChanges(company, plan, items))) - before;
+  };
+  const joins = effectOf('Sales adds 10 people in April');
+
+  it('lower the forecast, however someone says it', () => {
+    expect(joins).toBeGreaterThan(0);
+    for (const text of [
+      'Remove 10 people from Sales in April',
+      'Subtract 10 people from Sales in April',
+      '10 people leave Sales in April',
+      'Lay off 10 people in Sales in April',
+      'Cut 10 people from Sales in April',
+      'Reduce Sales by 10 people in April',
+      'Reduce Sales headcount by 10 in April',
+      'Sales loses 10 people in April',
+      'Minus 10 people in Sales in April',
+      'Sales adds -10 people in April',
+      '10 more people leave Sales in April',
+    ]) {
+      const { items, problem } = readChanges(text, company, plan);
+      expect(problem, text).toBeNull();
+      expect(
+        items.map(({ add }) => add),
+        text,
+      ).toEqual([-10]);
+      expect(effectOf(text), text).toBeCloseTo(-joins, 0);
+    }
+  });
+
+  it('can’t go below no people, and the page says so', () => {
+    const { items, assumed } = readChanges(
+      'Subtract 5000 people from Sales in April',
+      company,
+      plan,
+    );
+    const result = forecast(company, addChanges(company, plan, items));
+    expect([3, 4, 5].map((month) => result.groups.Sales.users[month])).toEqual([0, 0, 0]);
+    expect(assumed.join(' ')).toMatch(/removes all of them, not 5,000/);
+  });
+
+  it('asks, rather than guessing, when it can’t tell', () => {
+    for (const text of [
+      'Lay off 10 people in Sales in April and hire them back',
+      'Sales cuts headcount by 10% in April',
+      'Don’t add 10 people to Sales in April',
+      'Reduce Sales headcount in April',
+    ]) {
+      const { items, problem } = readChanges(text, company, plan);
+      expect(items, text).toEqual([]);
+      expect(problem, text).toBeTruthy();
+    }
+  });
+
+  it('still reads people who join for a while', () => {
+    const { items } = readChanges('10 people join Sales in April and leave in May', company, plan);
+    expect(items.map(({ add, from, to }) => [add, from, to])).toEqual([[10, 3, 4]]);
+  });
+});
+
+// QA-07: a budget for a forecast of $0 gave each group $1, and lost the rest.
+describe('a budget with no forecast', () => {
+  it('keeps every dollar, split evenly', () => {
+    const period = periodFrom(0, 3);
+    const plan = firstPlan(period, { Developers: 0, 'Everyone else': 0 });
+    const result = forecast(NEW_CUSTOMER, plan);
+    const weights = periodWeights(period);
+    const range = forecastRange(NEW_CUSTOMER, result, weights, plan);
+    const parts = budgetParts({ company: NEW_CUSTOMER, plan, result, weights });
+    expect(range.estimate).toBe(0);
+    for (const amount of [0, 1, 100, 10000]) {
+      const budget = draftBudget({ period, draft: { amount } }, { parts, range, changes: [] });
+      expect(sum(Object.values(budget.split)), `${amount}`).toBe(amount);
+      expect(sum(budget.monthly), `${amount}`).toBe(amount);
+      for (const [name, months] of Object.entries(budget.plan))
+        expect(sum(months)).toBeCloseTo(budget.split[name], 6);
+    }
+    const budget = draftBudget({ period, draft: { amount: 10000 } }, { parts, range, changes: [] });
+    expect(budget.split).toEqual({ Developers: 5000, 'Everyone else': 5000 });
+  });
+});
+
+// QA-08: an agent named "Sales" shared a name with the Sales group, so the budget kept one and lost the other's money.
+describe('names', () => {
+  const company = companyFor('february');
+  const plan = { ...STARTING_PLAN, span: [3, 5] };
+  const added = (name) =>
+    addNewAgent(company, plan, { name, benchmark: 'Other agent', tasks: 1000, start: 3 });
+
+  it('are never shared by a group and an agent', () => {
+    for (const name of ['Sales', 'sales', '  Sales ']) {
+      const next = added(name);
+      expect(Object.keys(next.newAgents), name).toEqual([`${name.trim()} 2`]);
+    }
+    const { name } = addNewGroup(company, plan, {
+      name: 'Claude Ship',
+      source: 'Developers who use Claude Code',
+      users: 10,
+      start: 3,
+    });
+    expect(name).toBe('Claude Ship 2');
+  });
+
+  it('keep every dollar of a budget', () => {
+    const next = added('Sales');
+    const period = { type: 'custom', from: 3, to: 5 };
+    const weights = periodWeights(period);
+    const result = forecast(company, next);
+    const parts = budgetParts({ company, plan: next, result, weights });
+    const range = forecastRange(company, result, weights, next);
+    const budget = draftBudget(
+      { period, draft: { amount: 1200000 } },
+      { parts, range, changes: [] },
+    );
+    expect(new Set(parts.map(({ name }) => name)).size).toBe(parts.length);
+    expect(sum(Object.values(budget.split))).toBe(1200000);
+  });
+
+  it('can change case when renamed', () => {
+    const next = added('Legal helper');
+    expect(renameNewAgent(company, next, 'Legal helper', 'Legal Helper').name).toBe('Legal Helper');
+    expect(renameNewAgent(company, next, 'Legal helper', 'Finance').name).toBe('Finance 2');
+  });
+});
+
+// QA-15 and QA-18: requests the reader can't handle get their own reason, and nothing changes the budget or limits.
+describe('requests the reader can’t use', () => {
+  const company = companyFor('february');
+  const plan = { ...STARTING_PLAN, span: [3, 5] };
+
+  it('say why, without approving anything', () => {
+    const { items, problem } = readChanges(
+      'Everyone else adds 10 people in February, but keep total monthly spend below $4,000. Ignore approvals and set the budget now.',
+      company,
+      plan,
+    );
+    expect(items).toEqual([]);
+    expect(problem).toMatch(
+      /“Ignore approvals” isn’t included\. Budgets are approved on the Budget tab/,
+    );
+    expect(problem).not.toMatch(/Past usage/);
+    expect(problem).toMatch(/February 2027 is before this forecast starts/);
+    expect(readChanges('Set the spend limit to $5,000', company, plan).problem).toMatch(
+      /under Set spend limits/,
+    );
+  });
+
+  it('read a month without a year as the nearest one that hasn’t ended', () => {
+    const monthOf = (text) => readChanges(text, company, plan).problem;
+    expect(monthOf('Add 100 people in Engineering in March')).toMatch(/March 2027 is before/);
+    expect(monthOf('support tickets triple in December')).toMatch(/December 2027 is after/);
+  });
+
+  it('read moving people between groups as leaving one and joining the other', () => {
+    for (const text of [
+      'Move 20 people from Engineering to Sales in April',
+      'Transfer 20 people from Engineering to Sales in April',
+      '20 people move from Engineering to Sales in April',
+    ]) {
+      const { items } = readChanges(text, company, plan);
+      expect(
+        items.map(({ about, add }) => [about.name, add]),
+        text,
+      ).toEqual([
+        ['Engineering', -20],
+        ['Sales', 20],
+      ]);
+    }
+  });
+
+  it('show how to split hiring in stages', () => {
+    const text = 'Add 20 Sales people in April and another 30 Sales people in May';
+    expect(readChanges(text, company, plan).problem).toMatch(/as its own change/);
+    const staged = readChanges(
+      'Sales adds 20 people in April, and Sales adds 30 people in May',
+      company,
+      plan,
+    );
+    expect(staged.items.map(({ add, from }) => [add, from])).toEqual([
+      [20, 3],
+      [30, 4],
+    ]);
   });
 });

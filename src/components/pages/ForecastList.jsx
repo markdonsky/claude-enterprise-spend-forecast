@@ -30,7 +30,16 @@ const SAMPLE = 'february';
 const companyOf = (companyId, scope) =>
   companyId === NEW ? NEW_CUSTOMER : companyFor(companyId, scope);
 
-function summarize(companyId, item) {
+/**
+ * A row's calculation, with a note added. Some calculations are only worked out when someone looks, so this works it
+ * out first: spreading one that hasn't been worked out loses its lines.
+ */
+export function withNote(parts, note) {
+  const shown = typeof parts === 'function' ? parts() : parts;
+  return { ...shown, note: [shown.note, note].filter(Boolean).join(' ') };
+}
+
+export function summarize(companyId, item) {
   const company = companyOf(companyId, item.scope);
   const result = forecast(company, item.plan);
   const amount = item.isPast
@@ -373,7 +382,7 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
       </span>
       <span>
         <Open part="forecast" label={`${name} forecast: ${dollars(amount)}`}>
-          <Calc quiet of={{ ...parts, note: [parts.note, forecastNote].filter(Boolean).join(' ') }}>
+          <Calc quiet of={() => withNote(parts, forecastNote)}>
             {dollars(amount)}
           </Calc>
         </Open>

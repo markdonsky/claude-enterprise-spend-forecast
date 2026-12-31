@@ -142,10 +142,16 @@ export const openSpan = (company, { span: [first, last] }) => [
   last,
 ];
 
-/** Adds a number to a name that's taken: "Legal", then "Legal 2". */
+/**
+ * Adds a number to a name that's taken: "Legal", then "Legal 2". Groups and agents share one list, because budgets and
+ * limits find each by its name, and "sales" is taken if "Sales" is.
+ */
 export function uniqueName(name, taken) {
-  let unique = name;
-  for (let i = 2; taken.includes(unique); i++) unique = `${name} ${i}`;
+  const key = (text) => text.trim().toLowerCase();
+  const used = new Set(taken.map(key));
+  const wanted = name.trim();
+  let unique = wanted;
+  for (let i = 2; used.has(key(unique)); i++) unique = `${wanted} ${i}`;
   return unique;
 }
 

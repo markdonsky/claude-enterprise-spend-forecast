@@ -532,7 +532,8 @@
 .yours-type,
 .yours-change,
 .yours-when {
-  justify-self: start;
+  min-width: 0;
+  overflow-wrap: anywhere; /* a long name wraps inside its column, not over the next one */
   text-align: left;
 }
 .driver.yours > button:first-child > span:last-child {
@@ -547,7 +548,11 @@
   color: var(--muted);
   font-size: 14px;
 }
-@media (max-width: 640px) {
+/* When the table is narrow, such as beside an open drawer, each change stacks, as on a phone. */
+.drivers {
+  container-type: inline-size;
+}
+@container (max-width: 600px) {
   .yours-head {
     display: none;
   }

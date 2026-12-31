@@ -19,6 +19,8 @@ import {
 } from './readExpected.js';
 import { EVERYONE } from './constants.js';
 import { monthName } from './time.js';
+import { usersInMonth } from './people.js';
+import { count } from '../lib/format.js';
 import {
   completeChoices,
   everyday,
@@ -32,6 +34,8 @@ import {
 } from './readHelp.js';
 
 const modelAt = (word) => MODELS.findIndex(({ short }) => short.toLowerCase() === word);
+// Everything but these says how much changes.
+const AMOUNT_KEYS = /^(?!(text|about|from|to|every|isWhole|endsSentence)$)/;
 const MODEL = /\b(fable|opus|sonnet|haiku)\b/g;
 const COST = /\$\s?\d|\b(costs?|pric(?:e|es|ey|ing))\b/;
 const IS_PRICE = /\b(costs?|pric(?:e|es|ey|ing)|rates?|fees?|pays?|per|each)\b/;
@@ -241,7 +245,7 @@ function readCost(words, about, company, plan) {
 function lastingMonths(words, company, plan) {
   const isBrief = /\b(only in|just in|during|just for|only for)\b/.test(words);
   const [first, last] = openSpan(company, plan);
-  const [months, ...more] = readMonths(words, plan, !isBrief);
+  const [months, ...more] = readMonths(words, plan, !isBrief, company.lastActual);
   if (more.length) return null;
   return months.from == null ? { from: first, to: last } : months;
 }
@@ -277,7 +281,7 @@ function readPart(text, company, plan) {
     const [, tasks, thousands] = TASKS.exec(words) ?? [];
     const [, cost] = EACH.exec(words) ?? [];
     const [, steps] = RAMP_UP.exec(words) ?? [];
-    const said = readMonths(words, plan, true)[0];
+    const said = readMonths(words, plan, true, company.lastActual)[0];
     const from = said.from ?? first;
     const to = Math.max(from, said.to ?? last);
     const name = type === 'Other agent' && agentNameIn(words);
@@ -328,7 +332,19 @@ function readPart(text, company, plan) {
   const abouts = named.length > 1 ? named : [readAbout(words, company, plan, amount)];
   if (!isModels && !isCost) {
     if (countAmounts(withoutReason(words)) > 1)
-      return { problem: 'Describe one amount for each change.' };
+      return {
+        problem:
+          'Describe each amount as its own change, such as “Sales adds 20 people in April, and Sales adds 30 people in May.”',
+      };
+    if (/\b(head ?count|staff|team size|workforce)\b/.test(words) && /\d\s*(%|percent)/.test(words))
+      return {
+        problem:
+          'Say how many people join or leave, not a percent, such as “Sales loses 30 people in April.”',
+      };
+    if (readAmount(words).isUnclear)
+      return {
+        problem: 'Say whether people join or leave, such as “10 people leave Sales in April.”',
+      };
     const items = readExpected(text, company, plan);
     const isEmpty = ({ times, work, add, about }) =>
       !about && [times, work, add].every((v) => v == null);
@@ -400,10 +416,25 @@ export function readChanges(text, company, plan) {
     .replace(/^(please|can you|could you|would you)\s+/i, '')
     .replace(/,?\s+please[.!]?$/i, '')
     .replace(/\b(\d[\d,]*) (joins?|leaves?)\b/gi, '$1 people $2')
+    // "Add 10 people in May and remove them in June" is people who join for a while.
+    .replace(/\b(?:remove|lay off|let go(?: of)?|cut) (them|they)\b/gi, 'they leave')
+    // "Reduce Sales headcount by 10" means 10 people.
+    .replace(
+      /\b(?:head ?count|staff|team size) by (\d[\d,]*)\b(?!\s*(?:%|percent))/gi,
+      'by $1 people',
+    )
     .replace(new RegExp(`\\b(\\d[\\d,]*) in (${groups})\\b`, 'gi'), '$1 people join $2')
     .replace(
       new RegExp(
-        `\\b(\\d[\\d,]*) people (?:move|transfer) from (${groups}) to (${groups})\\b`,
+        `\\b(\\d[\\d,]*) people (?:move|moves|transfer|transfers) from (${groups}) to (${groups})\\b`,
+        'i',
+      ),
+      '$1 people leave $2 and $1 people join $3',
+    )
+    // "Move 20 people from Engineering to Sales" is the same.
+    .replace(
+      new RegExp(
+        `\\b(?:move|transfer) (\\d[\\d,]*) people from (${groups}) to (${groups})\\b`,
         'i',
       ),
       '$1 people leave $2 and $1 people join $3',
@@ -471,22 +502,38 @@ export function readChanges(text, company, plan) {
   // Months the forecast can't use are said, not added.
   const { items: kept, problems: outside } = outsideForecast(named, company, plan);
   const asked = completeChoices(questionFor(plain, kept, company, plan), company, plan);
-  const final = asked?.reading ?? kept;
+  // Something named, with no amount and no question about it, would look like a change that does nothing.
+  const isEmpty = (item) =>
+    Object.entries(item).every(([key, value]) => value == null || !AMOUNT_KEYS.test(key));
+  const unread = asked ? [] : kept.filter(isEmpty);
+  const final = (asked?.reading ?? kept).filter((item) => !unread.includes(item));
   const skipped = problems.map(({ part }) => part);
+  // A group can't have fewer than no people, so removing more than it has removes everyone, and says so.
+  const notes = final.flatMap(({ about, add, from }) => {
+    if (about?.kind !== 'group' || !(add < 0) || from == null) return [];
+    const has = usersInMonth(company, plan, about.name, from);
+    return -add > has
+      ? [
+          `${about.name} has ${count(has)} ${has === 1 ? 'person' : 'people'} in ${monthName(from)}, so this removes all of them, not ${count(-add)}.`,
+        ]
+      : [];
+  });
   return explained(
     {
       items: final,
-      assumed,
+      assumed: [...assumed, ...notes],
       skipped,
       question: asked?.choices?.length
         ? { question: asked.question, choices: asked.choices }
         : null,
       ...withOutside(
-        !problems.length
-          ? null
-          : !items.length && problems.length > 2
-            ? nothingRead(problems)
-            : notIncluded(problems, parts.length > 1),
+        unread.length && !problems.length
+          ? 'Say how much changes, such as “10 people leave Sales in April” or “Sales usage drops 20%.”'
+          : !problems.length
+            ? null
+            : !items.length && problems.length > 2
+              ? nothingRead(problems)
+              : notIncluded(problems, parts.length > 1),
         outside,
       ),
     },

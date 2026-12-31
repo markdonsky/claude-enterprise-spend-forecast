@@ -415,7 +415,11 @@ export function budgetParts({ parts, split, plan, from, to, monthly, amount, for
         amountOf(names),
         'Forecast',
         forecastOf(names),
-        amount > forecast ? 'More of the buffer goes where spend varies most.' : undefined,
+        !(forecast > 0)
+          ? 'With no forecast to go by, the budget is split evenly.'
+          : amount > forecast
+            ? 'More of the buffer goes where spend varies most.'
+            : undefined,
       ),
     budget: (names) => budgetSum({ amount: amountOf(names), forecast: forecastOf(names) }),
     monthForecast: (i) => {

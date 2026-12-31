@@ -233,7 +233,7 @@ add 10 people to Sales starting mid-May
 
 add 10 people to Sales on May 15
   added: nothing
-  says: Describe one amount for each change.
+  says: Describe each amount as its own change, such as “Sales adds 20 people in April, and Sales adds 30 people in May.”
 
 add 10 people to Sales in May and remove them in June
   added: Sales: 10 people added, May to June 2027

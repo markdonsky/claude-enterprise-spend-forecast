@@ -35,9 +35,15 @@ const UNTIL = /\b(until|till|through|ends?|ending)\b/;
 const IS_RANGE = /\b(to|until|till|through|between|leaves?|ends?)\b|[-–]/;
 
 /** The stretches of months a sentence covers. There's usually one, but "in March and June" is two. */
-export function readMonths(words, { span: [first, last] }, isLasting) {
-  // "January" is the first one that isn't before the forecast.
-  const next = (month) => (month < first ? month + 12 * Math.ceil((first - month) / 12) : month);
+export function readMonths(words, { span: [first, last] }, isLasting, ended = Infinity) {
+  // "January" is the first one that isn't before the forecast. If that's after the forecast ends, the one before it
+  // may be nearer, if it hasn't ended yet: in a forecast for April to June 2027, made in February 2027, "March" is
+  // March 2027, not 2028. "December" is still December 2027, because December 2026 is over.
+  const next = (month) => {
+    const after = month < first ? month + 12 * Math.ceil((first - month) / 12) : month;
+    const before = after - 12;
+    return after > last && before > ended && first - before < after - last ? before : after;
+  };
   const named = [...words.matchAll(MONTH)].map(([, name, short, year]) => ({
     month: FULL.findIndex((full) => full.startsWith((name ?? short).slice(0, 3))),
     year: year && Number(year),
@@ -79,9 +85,10 @@ export const PEOPLE =
   /\b(\d[\d,]*)(k)?\s+(?:(?:more|extra|new|temporary|seasonal|part-time)\s+)*(people|person|members?|users|contractors|interns|engineers|developers|staff|hires|reps|employees|consultants|temps|salespeople|sellers|marketers|accountants)\b/;
 const RUNS =
   /\b(\d[\d,]*)(k)?\s+(?:(?:[a-z]+\s+)?(?:runs|tickets|invoices|leads|pull requests|threads|sessions|calls|reports)|times (?:a month|in)\b)/;
-const LEAVING =
-  /\b(leaves?|loses?|lay off|laid off|fewer|cuts?|drops?|falls?|shrinks?|retires?|quits?)\b/;
-const JOINING = /\b(join|joins|hire|hires|add|adds|bring|start|starts|gain|gains|more|extra)\b/;
+export const LEAVING =
+  /\b(leaves?|leaving|left|loses?|lost|losing|lay off|lays off|laid off|let go|fewer|cuts?|drops?|falls?|shrinks?|retires?|quits?|remove[sd]?|removing|subtract(?:s|ed|ing)?|minus|reduce[sd]?|reducing|eliminate[sd]?|downsizes?|downsized|departs?|offboards?)\b/;
+export const JOINING =
+  /\b(join|joins|hire|hires|add|adds|bring|start|starts|gain|gains|more|extra)\b/;
 const LESS =
   /\b(slows?|drops?|falls?|less|down|cuts?|lower|decreases?|quieter|shrinks?|reduces?)\b/;
 
@@ -107,7 +114,17 @@ export function readAmount(words) {
   if (NEGATIVE.test(words.replace(/\bbecause\b.*/, ''))) return nothing;
   const people = words.match(PEOPLE);
   if (people) {
-    const isLeaving = LEAVING.test(words) && !JOINING.test(words);
+    // "-10 people" is 10 fewer. Leaving, then joining, such as "lay off 10 people and hire 10," could be either, so the
+    // reader asks rather than guessing.
+    const isNegative = /[-−–]\s*$/.test(words.slice(0, people.index));
+    // "More" and "extra" say how many, not which way: "10 more people leave" is leaving.
+    // Joining, then leaving, is people who join for a while: "join in April and leave in June."
+    const leaves = words.search(LEAVING);
+    const joins = words
+      .replace(/\b(more|extra)\b/g, (word) => ' '.repeat(word.length))
+      .search(JOINING);
+    if (leaves >= 0 && joins > leaves && !isNegative) return { ...nothing, isUnclear: true };
+    const isLeaving = isNegative || (leaves >= 0 && joins < 0);
     return { ...nothing, add: number(people[1], people[2]) * (isLeaving ? -1 : 1) };
   }
   const runs = words.match(RUNS);
@@ -214,7 +231,7 @@ export function readExpected(text, company, plan) {
   const isLasting = amount.add != null && !/\b(only|just)\b/.test(words);
   const every = amount.add != null && EVERY_MONTH.test(words);
   const days = amount.times == null ? null : readDays(words);
-  const months = readMonths(words, plan, isLasting).map(({ from, to }) =>
+  const months = readMonths(words, plan, isLasting, company.lastActual).map(({ from, to }) =>
     // Something that lasts a week doesn't go on to the end of the forecast.
     days && !IS_RANGE.test(words.replace(/-/g, ' ')) && FOR_GOOD.test(words)
       ? { from, to: from }
@@ -245,6 +262,10 @@ const GOAL = new RegExp(
 const ONE_PRICE = /\b(?:cost|price|rate|fee)\b/;
 const PER_ONE =
   /\b(?:per|each|every|an?)\s+(?!month\b|quarter\b|year\b|week\b|day\b|person\b|total\b)[a-z]+/;
+const APPROVALS =
+  'Budgets are approved on the Budget tab. A change described here only updates the forecast, and nothing is approved.';
+const LIMITS =
+  'Spend limits are set from an approved budget, under Set spend limits. A change described here doesn’t change any limit.';
 export const SPEND_GOAL =
   'This can’t build a forecast to meet a spend target. To cap spend, set the amount on the Budget tab. To lower the forecast, plan less usage or a different model.';
 export const isSpendGoal = (words) => {
@@ -342,8 +363,10 @@ const BEYOND = [
     'This might not happen. Add it as if it will, or create a second forecast.',
   ],
   [/\bdiscounts?\b/, 'Discounts can’t be added here.'],
+  [/\b(approv(e|es|ed|al|als|ing)|sign[- ]?off|bypass|skip (the )?(review|approval))\b/, APPROVALS],
+  [/\bspend(ing)? limits?\b|\blimits? (to|at|of) \$/, LIMITS],
   [
-    /\blast year\b|\bignore\b/,
+    /\blast year\b|\bignore (last year|the past|past usage|history|actuals?)\b/,
     'Past usage can’t be changed. Enter the months and the amount instead.',
   ],
   [
@@ -370,6 +393,8 @@ const BEYOND = [
 export const beyond = (words) => {
   const found = BEYOND.find(([pattern]) => pattern.test(words))?.[1] ?? null;
   const isQuestion = found === BEYOND[0][1];
+  // Approvals and limits have their own place, so that reason is clearer than a spend target's.
+  if ([APPROVALS, LIMITS].includes(found)) return found;
   return !isQuestion && isSpendGoal(words) ? SPEND_GOAL : found;
 };
 
