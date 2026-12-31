@@ -7,7 +7,7 @@ import { axisDollars, dollarLabels } from '../src/lib/format.js';
 import { sum } from '../src/lib/math.js';
 import { typicalUse } from '../src/model/breakdown.js';
 import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
-import { changesSoFar, removedChange, restoreEdit } from '../src/model/drivers.js';
+import { changesByRow, changesSoFar, removedChange, restoreEdit } from '../src/model/drivers.js';
 import { listEdits } from '../src/model/edits.js';
 import { forecast } from '../src/model/forecast.js';
 import { STARTING_PLAN, approvedForecast } from '../src/model/forecasts.js';
@@ -175,7 +175,7 @@ describe('a new customer’s changes', () => {
   const plan = { ...haiku, expected: items };
 
   it('lists none for a forecast nobody has changed, or for anyone with past usage', () => {
-    expect(changesSoFar(NEW_CUSTOMER, small, weights)).toEqual({ rows: [], total: 0 });
+    expect(changesSoFar(NEW_CUSTOMER, small, weights)).toMatchObject({ rows: [], total: 0 });
     expect(changesSoFar(company, q2, periodWeights(periodFrom(3, 3)))).toBeNull();
   });
   it('lists each change, and they add up to the difference in the forecast', () => {
@@ -189,6 +189,58 @@ describe('a new customer’s changes', () => {
       expect(total(after)).not.toBeCloseTo(total(plan), 0);
       expect(total(restoreEdit(after, before, after))).toBeCloseTo(total(plan), 6);
     }
+  });
+});
+
+describe('a new customer’s breakdown says how much comes from their changes', () => {
+  const weights = periodWeights(firstQuarter);
+  const total = (plan) => totalFor(forecast(NEW_CUSTOMER, plan).total, weights);
+  const haiku = setShares(NEW_CUSTOMER, small, 'Developers', 'models', [0, 0, 0, 100]);
+  const { items } = readChanges('Add 5 Developers in February', NEW_CUSTOMER, haiku);
+  const both = { ...haiku, expected: items };
+  const byRow = (plan) => {
+    const changes = changesSoFar(NEW_CUSTOMER, plan, weights);
+    return {
+      changes,
+      rows: changesByRow(NEW_CUSTOMER, forecast(NEW_CUSTOMER, plan), changes.beforeResult, weights),
+    };
+  };
+  const shown = (rows) =>
+    Object.fromEntries(
+      Object.entries(rows)
+        .filter(([, { change }]) => Math.abs(change) >= 0.5)
+        .map(([key, { change }]) => [key, Math.round(change)]),
+    );
+
+  it('matches the example: $8,600, then $4,731 with Haiku, then $4,985 with 5 more developers', () => {
+    expect(Math.round(total(small))).toBe(8600);
+    expect(Math.round(total(haiku))).toBe(4731);
+    expect(Math.round(total(both))).toBe(4985);
+  });
+  it('puts a move to Haiku on the Usage row only', () => {
+    const { changes, rows } = byRow(haiku);
+    expect(shown(rows)).toEqual({ usage: -3869 });
+    expect(Math.round(changes.before)).toBe(8600);
+  });
+  it('puts new people on both the Seats and Usage rows', () => {
+    const { changes, rows } = byRow(both);
+    expect(Object.keys(shown(rows)).sort()).toEqual(['seats', 'usage']);
+    expect(Math.round(changes.before)).toBe(8600);
+  });
+  it('adds up to the Your changes total', () => {
+    for (const plan of [haiku, both]) {
+      const { changes, rows } = byRow(plan);
+      expect(sum(Object.values(rows).map(({ change }) => change))).toBeCloseTo(changes.total, 6);
+      expect(changes.before + changes.total).toBeCloseTo(total(plan), 6);
+    }
+  });
+  it('shows no lines once both changes are removed', () => {
+    const { changes } = byRow(small);
+    expect(changes.rows).toEqual([]);
+  });
+  it('says when a model change applies: every month of the forecast', () => {
+    const { changes } = byRow(haiku);
+    expect(changes.rows[0].when).toBe('January to March 2027');
   });
 });
 

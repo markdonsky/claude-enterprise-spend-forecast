@@ -24,12 +24,6 @@ const PUBLISHED = {
     source: 'Anthropic',
     link: 'https://claude.com/blog/code-review',
   },
-  'Issue resolution': {
-    kind: 'estimate',
-    text: 'Support agents from other companies are priced at $0.99 to $2.00 per issue. Those are their prices, not what Claude costs.',
-    source: 'Fin’s price comparison',
-    link: 'https://fin.ai/learn/ai-customer-service-agent-pricing-comparison',
-  },
 };
 
 /** A typical cost, for an agent that hasn't run yet. All of these are made up for the prototype (see METHOD.md). */

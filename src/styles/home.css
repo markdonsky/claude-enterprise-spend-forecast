@@ -15,8 +15,9 @@
 .list-row {
   display: grid;
   grid-template-columns:
-    minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr)
+    minmax(0, 1.9fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
     minmax(0, 1.1fr);
+  align-items: center;
   gap: 4px 20px;
   align-items: start;
   width: 100%;
@@ -1270,4 +1271,53 @@ dialog.about-dialog {
 }
 .list-row .row-name {
   cursor: pointer;
+}
+
+/* One line per forecast. Past forecasts are in gray at the bottom. */
+.list-row .row-dates {
+  color: var(--muted);
+  font-size: 13px;
+}
+.list-item.is-past {
+  color: var(--muted);
+}
+.list-item.is-past .row-name,
+.list-item.is-past .row-link {
+  color: var(--ink-soft);
+}
+/* Select a column's name to sort by it. */
+.list-head .sort {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.list-head .sort:hover,
+.list-head .sort.is-sorted {
+  color: var(--ink);
+}
+.list-head .sort-arrow {
+  display: inline-block;
+  width: 0.8em;
+}
+.list-head > :nth-child(n + 3) .sort {
+  flex-direction: row-reverse;
+}
+.list-head > span {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+}
+.list-head > :nth-child(n + 3) {
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .list-row > :nth-child(5):not(.copy-page) {
+    text-align: left;
+  }
 }

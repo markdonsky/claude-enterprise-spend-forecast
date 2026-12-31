@@ -577,3 +577,14 @@
 .breakdown h3 {
   margin: 0 0 8px;
 }
+
+/* In the breakdown, how much of a row comes from the changes someone made. */
+.spend-row .includes {
+  display: block;
+  margin-top: 2px;
+}
+.drivers-before {
+  margin: 0 0 12px;
+  padding-left: 10px;
+  font-size: 13px;
+}

@@ -105,7 +105,7 @@ export default function ForecastPage({
         <>
           <section className="card breakdown" aria-label="Breakdown">
             <h3>What the forecast is made of</h3>
-            <Rows {...shared} place={row} onOpen={open} />
+            <Rows {...shared} place={row} onOpen={open} changes={changes} />
           </section>
           <Calculation
             company={company}

@@ -7,6 +7,7 @@ import { companyFor } from '../../data/companies.js';
 import { NEW_CUSTOMER } from '../../data/newCustomer.js';
 import { chartData } from '../../lib/chart.js';
 import { dollars } from '../../lib/format.js';
+import { sum } from '../../lib/math.js';
 import { forecast } from '../../model/forecast.js';
 import { datesOf, nextQuarter, scopeLabel, stageOf } from '../../model/forecasts.js';
 import { forecastRange } from '../../model/range.js';
@@ -66,9 +67,11 @@ export default function ForecastList({ state, onOpen, onNew, onDelete }) {
         .sort((a, b) => b.start - a.start || b.item.id - a.item.id),
     [companyId, forecasts],
   );
-  // Finished forecasts move to their own section, so the current ones stay at the top however many there are.
-  const past = rows.filter(({ stage }) => stage.id === 'complete');
-  const current = rows.filter(({ stage }) => stage.id !== 'complete');
+  // Finished forecasts go at the bottom, in gray, until someone sorts by a column.
+  const ordered = [
+    ...rows.filter(({ stage }) => stage.id !== 'complete'),
+    ...rows.filter(({ stage }) => stage.id === 'complete'),
+  ];
   return (
     <div className="forecast-list num">
       {forecasts.length ? (
@@ -78,13 +81,7 @@ export default function ForecastList({ state, onOpen, onNew, onDelete }) {
             <h2 id="own-title" className="list-title">
               Forecasts
             </h2>
-            {current.length > 0 && <List rows={current} {...{ onOpen, onDelete }} />}
-            {past.length > 0 && (
-              <details className="past-forecasts" open={!current.length}>
-                <summary>Past forecasts ({past.length})</summary>
-                <List rows={past} {...{ onOpen, onDelete }} />
-              </details>
-            )}
+            <List rows={ordered} {...{ onOpen, onDelete }} />
           </section>
         </>
       ) : (
@@ -187,18 +184,70 @@ export function Picture() {
   );
 }
 
+/** The columns someone can sort by, and what each sorts on. Forecasts with nothing to show go last. */
+const STAGE_ORDER = { draft: 0, approved: 1, progress: 2, complete: 3 };
+const COLUMNS = [
+  { id: 'name', label: 'Name', value: ({ item }) => item.name, isText: true },
+  { id: 'status', label: 'Status', value: ({ stage }) => STAGE_ORDER[stage.id] ?? 0 },
+  { id: 'forecast', label: 'Forecast', value: ({ amount }) => amount },
+  {
+    id: 'budget',
+    label: 'Budget',
+    value: ({ item }) => (item.status === 'approved' ? item.budget?.amount : null),
+  },
+  {
+    id: 'track',
+    label: 'Track',
+    value: ({ item, amount, stage }) =>
+      item.budget && ['progress', 'complete'].includes(stage.id)
+        ? amount - item.budget.amount
+        : null,
+  },
+];
+
 function List({ rows, onOpen, onDelete }) {
+  const [sort, setSort] = useState(null); // { id, isDown }
+  const column = COLUMNS.find(({ id }) => id === sort?.id);
+  const sorted = column
+    ? [...rows].sort((a, b) => {
+        const [x, y] = [column.value(a), column.value(b)];
+        if (x == null || y == null) return (x == null) - (y == null);
+        const order = column.isText
+          ? String(x).localeCompare(String(y), undefined, { numeric: true })
+          : x - y;
+        return sort.isDown ? -order : order;
+      })
+    : rows;
+  // The first select sorts largest first (A to Z for names), and the next reverses it.
+  const choose = (id) =>
+    setSort(
+      sort?.id === id
+        ? { id, isDown: !sort.isDown }
+        : { id, isDown: !COLUMNS.find((item) => item.id === id).isText },
+    );
   return (
     <div className="card list-card">
-      <div className="list-row list-head" aria-hidden="true">
-        <span>Name</span>
-        <span>Status</span>
-        <span>Forecast</span>
-        <span>Budget</span>
-        <span>Track</span>
+      <div className="list-row list-head">
+        {COLUMNS.map(({ id, label }) => (
+          <span
+            key={id}
+            aria-sort={sort?.id === id ? (sort.isDown ? 'descending' : 'ascending') : undefined}
+          >
+            <button
+              type="button"
+              className={`sort ${sort?.id === id ? 'is-sorted' : ''}`}
+              onClick={() => choose(id)}
+            >
+              {label}
+              <span className="sort-arrow" aria-hidden="true">
+                {sort?.id === id ? (sort.isDown ? '↓' : '↑') : ''}
+              </span>
+            </button>
+          </span>
+        ))}
         <span>Next step</span>
       </div>
-      {rows.map((row) => (
+      {sorted.map((row) => (
         <Row
           key={row.item.id}
           {...row}
@@ -209,6 +258,13 @@ function List({ rows, onOpen, onDelete }) {
     </div>
   );
 }
+
+/** A forecast's months, short: “Jan to Mar 2027.” */
+const shortDates = (item) =>
+  datesOf(item).replace(
+    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/g,
+    (month) => month.slice(0, 3),
+  );
 
 /** How many of its months are complete. */
 const Progress = ({ done, total }) => (
@@ -271,7 +327,13 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
   const isUnderWay = stage.id === 'progress';
   const isApproved = Boolean(budget) && item.status === 'approved';
   const step = NEXT_STEPS[stage.id] ?? NEXT_STEPS.draft;
-  const size = `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'}`;
+  // What used to be notes under the amounts is in their tooltips, so each row is one line.
+  const spentSoFar = spent && sum(spent.map(({ value }) => value));
+  const forecastNote = isPast
+    ? 'Actual spend.'
+    : isUnderWay
+      ? `Expected by ${monthName(budget.to)}. ${dollars(spentSoFar)} spent so far.`
+      : '';
   // While months are left, the gap is where spend is heading, not where it is.
   const difference =
     Math.abs(gap) < 0.5 ? 'On budget' : `${dollars(Math.abs(gap))} ${gap > 0 ? 'over' : 'under'}`;
@@ -286,7 +348,7 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
     </button>
   );
   return (
-    <div className="list-item list-row">
+    <div className={`list-item list-row ${stage.id === 'complete' ? 'is-past' : ''}`}>
       <span>
         <button
           type="button"
@@ -297,31 +359,24 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
           <span className="name-text">{name}</span>
         </button>
         {summary && <Summary id={`summary-${item.id}`} item={item} summary={summary} />}
-        <small>
-          {datesOf(item)}
+        <span className="row-dates">
+          {' · '}
+          {shortDates(item)}
           {item.scope ? `, ${scopeLabel(item.scope)}` : ''}
-        </small>
+        </span>
       </span>
       <span>
-        <span className={`status ${stage.id}`}>{stage.label}</span>
-        {stage.total && <Progress {...stage} />}
-        {spent && (
-          <small className="spent-so-far">
-            <Calc quiet of={sumOf(spent)}>
-              {dollars(spent.reduce((total, { value }) => total + value, 0))}
-            </Calc>{' '}
-            spent so far
-          </small>
-        )}
+        <span className={`status ${stage.id}`}>
+          {stage.label}
+          {stage.total && ` · ${stage.done} of ${stage.total}`}
+        </span>
       </span>
       <span>
         <Open part="forecast" label={`${name} forecast: ${dollars(amount)}`}>
-          <Calc quiet of={parts}>
+          <Calc quiet of={{ ...parts, note: [parts.note, forecastNote].filter(Boolean).join(' ') }}>
             {dollars(amount)}
           </Calc>
         </Open>
-        {isPast && <small>Actual spend</small>}
-        {isUnderWay && <small>Expected by {monthName(budget.to)}</small>}
       </span>
       <span>
         {budget && isApproved ? (
@@ -330,15 +385,13 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
               {dollars(budget.amount)}
             </Calc>
           </Open>
-        ) : (
-          <span className="muted">Not approved</span>
-        )}
+        ) : null}
       </span>
       <span>
         {!isTracking ? (
-          <span className="muted not-tracking">
-            {isApproved ? `Starts in ${monthName(budget.from)}` : 'After approval'}
-          </span>
+          isApproved && (
+            <span className="muted not-tracking">Starts in {monthName(budget.from)}</span>
+          )
         ) : (
           <Open
             part="track"
@@ -347,13 +400,18 @@ function Row({ item, amount, parts, summary, stage, spent, onOpen, onDelete }) {
           >
             <Calc
               quiet
-              of={less(isPast ? 'Spend' : 'Expected spend', amount, 'Budget', budget.amount)}
+              of={less(
+                isPast ? 'Spend' : 'Expected spend',
+                amount,
+                'Budget',
+                budget.amount,
+                isUnderWay ? 'At the current pace.' : undefined,
+              )}
             >
               {difference}
             </Calc>
           </Open>
         )}
-        {isTracking && isUnderWay && <small>At the current pace</small>}
       </span>
       <span>
         <Open part={step.part} className="next-link" label={`${step.action}: ${name}`}>

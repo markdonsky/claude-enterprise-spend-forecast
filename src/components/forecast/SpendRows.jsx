@@ -55,6 +55,7 @@ export function SpendRows({ sections, open, onOpen }) {
                 <small>
                   {row.note}
                   {row.attention && <span className="attention">{row.attention}</span>}
+                  {row.includes && <span className="includes">{row.includes}</span>}
                 </small>
               </span>
               <span>

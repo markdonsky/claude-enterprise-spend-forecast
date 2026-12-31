@@ -24,10 +24,6 @@ export function beyondForecast({ start, months, last }) {
   const share = Math.round((Math.max(0, last - start + 1) / months) * 100);
   return `Reaches ${share}% of typical usage by ${monthLabel(last)}, and 100% in ${monthLabel(reached)}, after this forecast ends.`;
 }
-const SOURCE = {
-  source: 'Microsoft’s research',
-  link: 'https://www.microsoft.com/en-us/worklab/ai-data-drop-the-11-by-11-tipping-point',
-};
 
 /** The question comes from the heading above, so this starts with its answers. */
 export default function Adoption({ plan, onPlan }) {
@@ -100,8 +96,7 @@ export default function Adoption({ plan, onPlan }) {
       {isSuggested ? (
         <SourceNote
           kind="estimate"
-          text={`Three months is an assumption. In Microsoft’s research on Copilot, people saw improvements after about 11 weeks.${canGrow ? ' Growth varies by organization, so it starts at 0%.' : ''}`}
-          {...SOURCE}
+          text={`Three months is a placeholder assumption.${canGrow ? ' Growth varies by organization, so it starts at 0%.' : ''}`}
         />
       ) : (
         <div className="entered">

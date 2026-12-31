@@ -1,5 +1,6 @@
 // What a forecast is made of. The rows are the same for every company. Selecting a row opens it in the drawer.
 import {
+  difference,
   forecastParts,
   growth,
   likelyStarts,
@@ -7,7 +8,8 @@ import {
 } from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { percent } from '../shared/Choose.jsx';
-import { count, dollarsAndCents, plural } from '../../lib/format.js';
+import { count, dollarsAndCents, plural, signedDollars } from '../../lib/format.js';
+import { changesByRow } from '../../model/drivers.js';
 import { sum } from '../../lib/math.js';
 import { expectedStarts, jumpIn, ownCostReady } from '../../model/agentPlan.js';
 import { agentRows, rate, typicalUse } from '../../model/breakdown.js';
@@ -69,7 +71,9 @@ export function forecastSummary(company, plan, result) {
   };
 }
 
-export default function Rows({ company, plan, result, weights, place, onOpen }) {
+export default function Rows({ company, plan, result, weights, place, onOpen, changes }) {
+  const byRow =
+    changes?.rows.length > 0 ? changesByRow(company, result, changes.beforeResult, weights) : null;
   const spend = (list) => totalFor(list, weights);
   const explain = forecastParts({ company, plan, result, weights });
   const seats = spend(result.seatFees);
@@ -190,5 +194,26 @@ export default function Rows({ company, plan, result, weights, place, onOpen }) 
       ].filter(Boolean),
     },
   ];
+  // For a new customer: how much of each row comes from their changes, so the rows tie to “Your changes.”
+  for (const row of sections.flatMap(({ rows }) => rows)) {
+    const effect = byRow?.[row.id];
+    if (!effect || Math.abs(effect.change) < 0.5) continue;
+    row.includes = (
+      <>
+        Includes your changes:{' '}
+        <Calc
+          quiet
+          of={difference(
+            `${row.title} with your changes`,
+            effect.after,
+            `${row.title} before your changes`,
+            effect.before,
+          )}
+        >
+          {signedDollars(effect.change)}
+        </Calc>
+      </>
+    );
+  }
   return <SpendRows sections={sections} open={place} onOpen={(row) => onOpen(row.to, row.id)} />;
 }

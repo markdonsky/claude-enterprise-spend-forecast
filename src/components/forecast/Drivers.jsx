@@ -109,6 +109,23 @@ function YourChanges({ plan, yours, onOpen, onPlan, readOnly, hideEmpty }) {
         </Calc>
         <span className="driver-action" />
       </div>
+      {yours.before != null && yours.rows.length > 0 && (
+        <p className="muted drivers-before">
+          <Calc
+            quiet
+            of={difference(
+              'Forecast',
+              yours.before + yours.total,
+              'Your changes',
+              yours.total,
+              'The forecast before any of your changes.',
+            )}
+          >
+            {dollars(yours.before)}
+          </Calc>{' '}
+          before your changes
+        </p>
+      )}
       {!yours.rows.length && !gone.length && (
         <p className="muted drivers-empty">
           None yet. Add a change you expect, such as new hires, a busy month, or a new agent.

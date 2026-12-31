@@ -10,6 +10,7 @@ import { listChanges, listEffects } from './changes.js';
 import { EVERYONE } from './constants.js';
 import { growthRate, setGrowth } from './growth.js';
 import { forecast } from './forecast.js';
+import { agentRows } from './breakdown.js';
 import { listEdits } from './edits.js';
 import { usersAdded } from './people.js';
 import { monthLabel, monthName, rangeLabel, totalFor } from './time.js';
@@ -188,7 +189,7 @@ export function structure(company, plan, { id, title, item, undo }) {
     // People who join stay, so they're from a month on, unless they leave before the end.
     const when =
       item.from == null
-        ? ''
+        ? rangeLabel(...plan.span)
         : kind === 'add' && to >= last
           ? `From ${monthLabel(item.from)}`
           : rangeLabel(item.from, to);
@@ -205,7 +206,12 @@ export function structure(company, plan, { id, title, item, undo }) {
       when,
     };
   }
-  return { type: id.startsWith('models ') ? 'Models' : 'Change', change: title, when: '' };
+  // A change with no dates of its own, such as a model change, applies to every month of the forecast.
+  return {
+    type: id.startsWith('models ') ? 'Models' : 'Change',
+    change: title,
+    when: rangeLabel(...plan.span),
+  };
 }
 
 /**
@@ -240,7 +246,36 @@ export function changesSoFar(company, plan, weights) {
     ...structure(company, plan, edit),
     amount: totalFor(months, weights),
   }));
-  return { rows, total: sum(rows.map(({ amount }) => amount)) };
+  const { rest } = additions(company, plan, () => true);
+  return {
+    rows,
+    total: sum(rows.map(({ amount }) => amount)),
+    before: totalFor(rest.total, weights),
+    beforeResult: rest,
+  };
+}
+
+/**
+ * How much the changes add to each row of the breakdown: { seats, usage, active, expected }, each
+ * { after, before, change }, from the forecast with and without them. Together they add up to the changes' total.
+ */
+export function changesByRow(company, result, before, weights) {
+  const parts = (from) => {
+    const expected = agentRows(company).expected(from, weights);
+    return {
+      seats: totalFor(from.seatFees, weights),
+      usage: totalFor(from.userSpend, weights),
+      active: totalFor(from.agentSpend, weights) - expected,
+      expected,
+    };
+  };
+  const [now, then] = [parts(result), parts(before)];
+  return Object.fromEntries(
+    Object.keys(now).map((key) => [
+      key,
+      { after: now[key], before: then[key], change: now[key] - then[key] },
+    ]),
+  );
 }
 
 /**

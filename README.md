@@ -40,6 +40,7 @@ Once finance trusts the forecast, the next steps are:
 
 1. **Measure ROI.** Show what Claude produces for each group of people, and for each agent, next to what it costs.
 2. **Optimize cost.** Compare outcomes across models, to find where a cheaper model gives the same results. The goal is better ROI, not just lower spend: savings can pay for more use where Claude does the most good.
+3. **Roll up forecasts.** In a large company, let each group make its own forecast, then combine them into one forecast and budget for the whole organization. Each group still owns and updates its part, and the total updates with it.
 
 ## If I had more time
 

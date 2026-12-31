@@ -54,7 +54,7 @@ To check that an average is a fair way to forecast agents, I looked at the publi
 - **Other agents:** no benchmark exists, so the levels are placeholders.
 - **The descriptions are mine,** and so are the two levels between light, typical, and heavy.
 - **Heavy users** are an estimate, using the share of heavy users in the made-up sample organization. The forecast doesn’t depend on it, because the cost comes from the level you chose.
-- **Usage ramps up** over three months, in equal steps: 33%, 67%, and 100%. That’s my assumption. The closest evidence I found is [Microsoft’s finding](https://www.microsoft.com/en-us/worklab/ai-data-drop-the-11-by-11-tipping-point) that people saw improvements from Copilot after about 11 weeks. You can choose right away, 3, 6, or 12 months.
+- **Usage ramps up** over three months, in equal steps: 33%, 67%, and 100%. That’s a placeholder assumption. You can choose right away, 3, 6, or 12 months.
 - **The range** is 25% higher or lower for people, and 45% for agents.
 - **The recommended budget** is the high end of that range. With no history to show how likely a smaller buffer is to be enough, that’s my assumption. The page shows what it would add if one group used 25% more than planned, or one agent 45% more, and whether the buffer covers it. The recommended budget covers each of these on its own, because it allows for the same amounts.
 

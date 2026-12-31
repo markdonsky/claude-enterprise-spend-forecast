@@ -24,9 +24,8 @@ export const setUse = (plan, name, perUser) => ({
 });
 
 /**
- * People don't use a new tool fully on day one. Three months is an assumption, informed by Microsoft's finding
- * that it took about 11 weeks for most people to see improvements from Copilot. Growth after that varies too much
- * between companies to assume, so it starts at none.
+ * People don't use a new tool fully on day one. Three months is a placeholder assumption. Growth after that varies
+ * too much between companies to assume, so it starts at none.
  */
 export const ADOPTION = { months: 3, growth: 0 };
 
