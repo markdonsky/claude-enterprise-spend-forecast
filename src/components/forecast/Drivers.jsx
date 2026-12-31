@@ -19,7 +19,9 @@ export default function Drivers({ plan, drivers, onOpen, onPlan, readOnly, title
   return (
     <section className="drivers num" aria-labelledby="drivers-title">
       <div className="drivers-head">
-        <h3 id="drivers-title">{title ?? 'What’s driving growth'}</h3>
+        <h3 id="drivers-title">
+          {title ?? (total < -0.5 ? 'What’s changing spend' : 'What’s driving growth')}
+        </h3>
         <Calc of={growthParts(drivers)}>{signedDollars(total)}</Calc>
         <span className="driver-action" />
       </div>
@@ -31,6 +33,9 @@ export default function Drivers({ plan, drivers, onOpen, onPlan, readOnly, title
         </Calc>
         <span className="driver-action" />
       </div>
+      <p className="drivers-note muted">
+        What to expect if you change nothing. This continues the trends from the last six months.
+      </p>
       {history.rows.map(({ id, label, note, amount, place }) => (
         <div key={id} className="driver">
           <button type="button" disabled={readOnly || !place} onClick={() => onOpen(place)}>

@@ -155,7 +155,8 @@ export default function BudgetPage({
           <details className="assumptions">
             <summary>Forecast assumptions</summary>
             <p className="muted small">
-              {dollars(drivers.baseline)} for {atLevel(drivers)}, then what’s driving growth.{' '}
+              {dollars(drivers.baseline)} for {atLevel(drivers)}, then what’s{' '}
+              {drivers.total < -0.5 ? 'changing spend' : 'driving growth'}.{' '}
               <button type="button" className="link" onClick={onForecast}>
                 Change these on the Forecast tab
               </button>

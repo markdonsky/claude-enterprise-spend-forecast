@@ -456,6 +456,11 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.drivers-note {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  font-size: 13px;
+}
 .driver {
   display: flex;
   gap: 16px;
