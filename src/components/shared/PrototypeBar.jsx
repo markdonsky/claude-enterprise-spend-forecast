@@ -24,9 +24,9 @@ const VIEWS = [
   {
     id: 'february',
     title: 'Already using Claude',
-    about: 'Data as of Feb 1, 2027',
+    about: 'Today: Feb 1, 2027',
     // It's set after January, so Q1 2027 has a month of actual spend to track.
-    note: 'The sample has 13 months of usage, through January 2027. Q1 2027 is one month in, so you can track a budget against actual spend.',
+    note: 'This sample is set on February 1, 2027, so January’s actual spend is in, and Q1 2027 is one month in.',
   },
 ];
 
