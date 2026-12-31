@@ -20,7 +20,7 @@ import { SEAT_FEE } from './constants.js';
 import { agentSpendInMonth } from './forecast.js';
 import { expectedStarts } from './agentPlan.js';
 import { growthParts } from './growth.js';
-import { NEW_MODEL_MISS } from './range.js';
+import { AGENT_MISS, NEW_MODEL_MISS, USAGE_MISS } from './range.js';
 import { forecastInMonth } from './tracking.js';
 import { DAYS_IN_MONTH, monthLabel, monthName, monthsBetween, yearOf } from './time.js';
 
@@ -212,6 +212,43 @@ export function pastPeriodsParts(bars, room) {
 /** Why the check uses 25% more for a group and 45% more for an agent. */
 export const USING_MORE_NOTE =
   'People: Anthropic publishes a typical range of $150 to $250 a month for each developer, about 25% either side of the middle. Agents: no typical costs are published, so an agent’s cost is borrowed from a similar one. In a check of 5,700 published coding tasks, a borrowed cost was typically 45% off.';
+
+/**
+ * What one bar shows: the forecast, what one group or agent going over plan adds, the total, and whether the budget
+ * covers it. `buffer` is how far spend can go over the forecast before it goes over the budget.
+ */
+export function overPlanParts({ name, kind, before, after }, amount, buffer) {
+  const extra = after - before;
+  const left = buffer - extra;
+  const what =
+    kind === 'agents' ? `costing ${sharePercent(AGENT_MISS)}` : `using ${sharePercent(USAGE_MISS)}`;
+  return {
+    lines: [
+      line('Forecast', before),
+      line(`${name} ${what} more`, extra),
+      line('Total spend', after),
+      line('Budget', amount),
+    ],
+    label: left >= -0.5 ? 'Left in budget' : 'Over budget',
+    result: dollars(Math.abs(left)),
+    note: USING_MORE_NOTE,
+  };
+}
+
+/** The buffer: the budget, less the forecast. */
+export const bufferAmount = (amount, forecast) => ({
+  lines: [line('Budget', amount), line('Forecast', -forecast)],
+  total: amount - forecast,
+  label: 'Buffer',
+});
+
+/** Whether the budget covers every group and agent going over plan at the same time. */
+export const allAtOnceParts = (extra, buffer) => ({
+  lines: [line('Buffer', buffer), line('Extra spend if all go over plan at once', -extra)],
+  total: buffer - extra,
+  label: 'Left over',
+  note: USING_MORE_NOTE,
+});
 
 /** Whether a budget is big enough if one group or agent uses more than planned. `room` is the buffer, as a share. */
 export function usingMoreParts(bars, room) {

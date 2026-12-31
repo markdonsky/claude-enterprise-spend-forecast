@@ -100,4 +100,5 @@ These are proposed, not built:
 - **Validated benchmarks.** Replace the published estimates and placeholders for new organizations with usage benchmarks for people and agents, validated against real deployments.
 - **Calibration against actual usage.** Start a new organization from benchmarks, then adjust its forecast and narrow its range as each month of its own usage comes in.
 - **Agent changes, caught early.** Detect when an agent’s workload or cost for each run changes, and update its forecast before it uses up the budget.
+- **Calibrated ranges.** With enough past quarters across customers, measure how often spend lands inside the forecast range, and state that, such as “in 8 of 10 past quarters, spend landed in this range.” Until then, the page shows how past tests went, not a probability.
 - **A strict backtest.** Test forecasts using only the usage data, deployment plans, and assumptions available on the original forecast date, as described above.

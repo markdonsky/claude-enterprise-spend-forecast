@@ -290,9 +290,9 @@ h2 .muted {
 }
 .buffer-bars {
   --names: 128px;
-  --values: 96px; /* the percentages, and room for the budget's label */
+  --values: 96px; /* the amounts, and room for the budget's label */
   position: relative;
-  margin: 16px 0 14px;
+  margin: 4px 0 14px;
 }
 .buffer-bars ul {
   display: grid;
@@ -311,11 +311,6 @@ h2 .muted {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.buffer-bars li > div {
-  display: flex;
-  overflow: hidden;
-  border-radius: 0 4px 4px 0;
-}
 .buffer-bars li i {
   flex: none;
   height: 22px;
@@ -332,39 +327,6 @@ h2 .muted {
   font-size: 13px;
   font-weight: 400;
   text-align: right;
-}
-.buffer-key,
-.buffer-line {
-  margin: 0 var(--values) 0 var(--names);
-}
-.buffer-key {
-  position: relative;
-  height: 22px;
-  font-size: 13px;
-}
-.buffer-key span {
-  position: absolute;
-  padding: 0 4px;
-  white-space: nowrap;
-  font-weight: 500;
-}
-.buffer-key span.to-left {
-  transform: translateX(-100%);
-}
-.buffer-line {
-  position: absolute;
-  inset: 0 0 0 0;
-  pointer-events: none;
-}
-.buffer-line i {
-  position: absolute;
-  top: 22px;
-  bottom: 0;
-  border-left: 2px dashed var(--ink);
-  transition: left 0.15s;
-}
-.buffer-line i.forecast {
-  border-left: 1px solid var(--muted);
 }
 .budget-stages {
   display: grid;
@@ -485,9 +447,89 @@ h2 .muted {
   padding: 10px 10px 0;
 }
 
-/* The percentages have their own heading, on its own line, so they don't read as part of the budget. */
-.buffer-values-head {
+/* A key row above the bars, in the same columns: labels for the forecast and budget lines, and a heading for the
+   amounts on the right. */
+.buffer-key,
+.buffer-bars li:not(.buffer-section) {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr) var(--values);
+  align-items: end;
+}
+.buffer-bars li:not(.buffer-section) {
+  align-items: center;
+}
+.buffer-key {
+  min-height: 38px;
+  font-size: 13px;
+}
+.buffer-key > div {
+  position: relative;
+  height: 38px;
+}
+.buffer-key > div > span {
+  position: absolute;
+  top: 0;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.buffer-key > div > span.to-left {
+  transform: translateX(-100%);
+  text-align: right;
+}
+.buffer-key small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.buffer-past-head {
   color: var(--muted);
   font-size: 13px;
   text-align: right;
+}
+/* Each bar, with the forecast and budget lines drawn in its row, so they stop at the section headings. */
+.buffer-bars li > :is(div, .buffer-track) {
+  display: block;
+  position: relative;
+}
+.buffer-bars li > .buffer-track {
+  padding: 0; /* not the names' padding: the lines are placed across its full width */
+  cursor: default;
+}
+.buffer-bars li > :is(div, .buffer-track) > div {
+  display: flex;
+  overflow: hidden;
+  border-radius: 0 4px 4px 0;
+}
+.buffer-bars li i.mark {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  height: auto;
+  border-left: 2px dashed var(--ink);
+  background: none;
+  transition: left 0.15s;
+}
+.buffer-bars li i.mark.forecast {
+  border-left: 1px solid var(--muted);
+}
+.buffer-bars li.buffer-section {
+  display: block;
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.buffer-bars li.buffer-section b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.buffer-bars.is-what-if {
+  --values: 136px; /* room for “$10,170 over budget” on one line */
+}
+@media (max-width: 640px) {
+  .buffer-bars.is-what-if {
+    --names: 96px;
+    --values: 92px;
+  }
 }

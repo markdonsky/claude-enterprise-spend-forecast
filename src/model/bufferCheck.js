@@ -24,26 +24,42 @@ export const pastOverages = ({ tests }) =>
   }));
 
 /**
- * [{ name, over }] if one group uses 25% more than planned, or one agent 45% more, and nothing else changes. These
+ * [{ name, kind, over }] if one group uses 25% more than planned, or one agent 45% more, and nothing else changes. These
  * are the same amounts the recommended budget allows for, so it covers each of them on its own.
  */
 export function usingMore(company, plan, weights, estimate) {
   const people = Object.entries(plan.newGroups)
     .filter(([, { perUser }]) => perUser)
-    .map(([name, { perUser }]) => ({ name, plan: setUse(plan, name, perUser * (1 + USAGE_MISS)) }));
+    .map(([name, { perUser }]) => ({
+      name,
+      kind: 'people',
+      plan: setUse(plan, name, perUser * (1 + USAGE_MISS)),
+    }));
   const agents = plannedAgents(plan)
     .filter((name) => plan.agents[name].tasks)
     .map((name) => ({
       name,
+      kind: 'agents',
       plan: setNewAgent(plan, name, { tasks: plan.agents[name].tasks * (1 + AGENT_MISS) }),
     }));
   return [...people, ...agents]
-    .map(({ name, plan }) => {
+    .map(({ name, kind, plan }) => {
       const after = totalFor(forecast(company, plan).total, weights);
-      return { name, over: after / estimate - 1, before: estimate, after };
+      return { name, kind, over: after / estimate - 1, before: estimate, after };
     })
     .sort((a, b) => b.over - a.over)
     .slice(0, MOST_BARS);
+}
+
+/** Total spend if every group uses 25% more than planned and every agent 45% more, all at the same time. */
+export function allOverPlan(company, plan, weights) {
+  let all = plan;
+  for (const [name, { perUser }] of Object.entries(plan.newGroups))
+    if (perUser) all = setUse(all, name, perUser * (1 + USAGE_MISS));
+  for (const name of plannedAgents(plan))
+    if (plan.agents[name].tasks)
+      all = setNewAgent(all, name, { tasks: plan.agents[name].tasks * (1 + AGENT_MISS) });
+  return totalFor(forecast(company, all).total, weights);
 }
 
 /**

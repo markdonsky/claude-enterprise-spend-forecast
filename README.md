@@ -6,7 +6,7 @@ Companies can see what Claude costs today, but not what it will cost as adoption
 
 ## See it in five minutes
 
-It opens with **Already using Claude**, a made-up company with 1,000 people and 13 agents.
+It opens with **Already using Claude**, a made-up company with 1,000 people and 13 agents. Its sample data is set on February 1, 2027, one month into Q1, so there’s actual spend to track.
 
 1. **See the problem.** Open **Q1 2027**, then **Track**. The quarter is heading $34,519 over budget, mostly because one agent did four times the work expected in January.
 2. **Plan the next quarter.** Open **Q2 2027**. The forecast is $1,044,185, and agents are about two-thirds of it.
@@ -22,6 +22,7 @@ Then select **New to Claude** at the top to see how a company with no usage gets
 - **Simulated:** budget approvals and spend limits stay in the prototype. Nothing changes in Claude.
 - **New to Claude:** a company with no usage history starts from published estimates, and from placeholders labeled as such where none exist. Its forecast ranges are wider to match.
 - **In production,** forecasts would be calibrated against each customer’s actual usage, more closely with each month of data.
+- **No confidence levels.** The page shows how past tests went, such as “enough in 5 of 6,” not a probability. Six tests can’t support one, and a new company has none. With many quarters across customers, the page could say how often spend lands in its range.
 
 [METHOD.md](METHOD.md) explains the math and its sources.
 

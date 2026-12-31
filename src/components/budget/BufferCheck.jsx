@@ -1,10 +1,22 @@
 import CopyChart from '../shared/CopyChart.jsx';
-import { USING_MORE_NOTE, overBy, pastPeriodsParts, usingMoreParts } from '../../model/explain.js';
+import {
+  USING_MORE_NOTE,
+  allAtOnceParts,
+  budgetSum,
+  bufferAmount,
+  forecastParts,
+  overPlanParts,
+  overBy,
+  pastPeriodsParts,
+  sharePercent,
+  usingMoreParts,
+} from '../../model/explain.js';
 import Calc from '../shared/Calc.jsx';
 import { useMemo } from 'react';
-import { count, missPercent } from '../../lib/format.js';
-import { pastOverages, roomIn, usingMore } from '../../model/bufferCheck.js';
-import { budgetChoices } from '../../model/range.js';
+import { count, dollars, dollarsAndCents, missPercent } from '../../lib/format.js';
+import { allOverPlan, pastOverages, roomIn, usingMore } from '../../model/bufferCheck.js';
+import { forecast } from '../../model/forecast.js';
+import { AGENT_MISS, USAGE_MISS, budgetChoices } from '../../model/range.js';
 
 const LENGTHS = [
   'one',
@@ -51,6 +63,8 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
       </p>
     );
   const room = roomIn(range, amount);
+  // The buffer in dollars: how far spend can go over the forecast before it goes over the budget.
+  const buffer = room * (range.estimate - range.spent);
   // The largest budget the slider offers, so the chart's scale stays the same as someone moves it.
   const most = Math.max(
     room,
@@ -68,14 +82,24 @@ export default function BufferCheck({ company, plan, range, weights, amount }) {
         <p className="muted">
           {isPast
             ? `Each bar is a past ${range.tests[0].months.length === 3 ? 'quarter' : range.tests[0].months.length === 1 ? 'month' : `${lengthWord(range.tests[0].months.length)}-month period`}. It shows how far spend went over a forecast made just as far ahead as this one. Bars past the dashed line ran over a budget this size.`
-            : 'Each bar shows your total spend if one group used 25% more than you planned, or one agent 45% more, while everything else stayed the same. Agents get more room because their costs are harder to predict.'}
+            : 'Each bar shows your total spend if one group or agent goes over plan, and everything else stays the same. Agents get more room because their costs are harder to predict.'}
         </p>
-        <Bars {...{ bars, room, isPast }} most={most} />
+        <Bars
+          {...{ bars, room, isPast, amount, buffer }}
+          most={most}
+          estimate={range.estimate}
+          forecastCalc={() => forecastParts({ company, result: forecast(company, plan), weights })}
+        />
         <p aria-live="polite">
           {isPast ? (
             <PastResult bars={bars} room={room} covered={covered} />
           ) : (
-            <UsingMoreResult bars={bars} room={room} />
+            <UsingMoreResult
+              {...{ bars, room, buffer }}
+              allExtra={allOverPlan(company, plan, weights) - range.estimate}
+              amount={amount}
+              estimate={range.estimate}
+            />
           )}
         </p>
       </section>
@@ -112,31 +136,62 @@ function PastResult({ bars, room, covered }) {
 }
 
 /**
- * "Your budget is big enough if Sales or Marketing uses more than planned. It isn’t big enough if Developers does. If
- * more than one uses more at the same time, your budget may not be enough."
+ * Whether the buffer covers each group or agent going over plan, such as "Your $8,000 buffer covers Everyone else,
+ * Developers, or Claude Tag, but not Claude Ship." If it covers them all at once, it says so.
  */
-function UsingMoreResult({ bars, room }) {
+function UsingMoreResult({ bars, room, buffer, allExtra, amount, estimate }) {
   const isEnough = ({ over }) => over <= room + 1e-6;
   const enough = bars.filter(isEnough).map(({ name }) => name);
   const notEnough = bars.filter((bar) => !isEnough(bar)).map(({ name }) => name);
   const names = (list) => <Calc of={usingMoreParts(bars, room)}>{listNames(list, 'or')}</Calc>;
+  const yours = (
+    <>
+      Your <Calc of={bufferAmount(amount, estimate)}>{dollars(buffer)}</Calc> buffer
+    </>
+  );
+  const one = bars.length === 1;
+  if (room < 0.005)
+    return <>With no buffer, {one ? 'this' : 'any of these'} would go over budget.</>;
   if (!enough.length)
-    return <>Your budget isn’t big enough if {names(notEnough)} uses more than planned.</>;
+    return (
+      <>
+        {yours} doesn’t cover {one ? 'it' : 'any of these'}.
+      </>
+    );
+  if (notEnough.length)
+    return (
+      <>
+        {yours} covers {names(enough)}, but not {listNames(notEnough, 'or')}.
+      </>
+    );
+  if (one) return <>{yours} covers it.</>;
+  if (allExtra <= buffer + 1e-6)
+    return (
+      <>
+        {yours} covers <Calc of={allAtOnceParts(allExtra, buffer)}>all of these</Calc>, even if they
+        all go over plan at the same time.
+      </>
+    );
   return (
     <>
-      Your budget is big enough if {names(enough)} uses more than planned.
-      {notEnough.length > 0 && ` It isn’t big enough if ${listNames(notEnough, 'or')} does.`}
-      {bars.length > 1 &&
-        ' If more than one uses more at the same time, your budget may not be enough.'}
+      {yours} covers <Calc of={usingMoreParts(bars, room)}>any one of these</Calc>. If more than one
+      goes over plan at the same time, it may not.
     </>
   );
 }
 
+/** “People: if a group uses 25% more than planned,” then its groups, and the same for agents. */
+const SECTIONS = [
+  ['people', 'People', `if a group uses ${sharePercent(USAGE_MISS)} more than planned`],
+  ['agents', 'Agents', `if an agent costs ${sharePercent(AGENT_MISS)} more than planned`],
+];
+
 /**
  * Names on the left and bars on the right, so a long name always has room. Bars start at zero, and each forecast is
- * the same length, so one line can show the budget for all of them.
+ * the same length, so the forecast and budget lines are at the same place in every row. Past tests are in one list;
+ * what could happen is split into people and agents, because each gets its own amount of room.
  */
-function Bars({ bars, room, most, isPast }) {
+function Bars({ bars, room, most, isPast, amount, buffer, estimate, forecastCalc }) {
   const budget = 1 + room;
   const longest = Math.max(1, ...bars.map(({ over }) => 1 + over));
   // The scale doesn't depend on the budget chosen, so the bars stay still and only the budget line moves.
@@ -144,49 +199,99 @@ function Bars({ bars, room, most, isPast }) {
   const top = Math.max(longest, Math.min(1 + most, longest * 1.5)) * 1.02;
   const width = (value) => `${Math.min(1, Math.max(0, value) / top) * 100}%`;
   const isPastEdge = budget > top;
+  const sections = isPast
+    ? [{ id: 'past', bars }]
+    : SECTIONS.map(([id, title, when]) => ({
+        id,
+        title,
+        when,
+        bars: bars.filter(({ kind }) => kind === id),
+      })).filter((section) => section.bars.length);
+  const hasBuffer = room >= 0.005;
   return (
-    <div className="buffer-bars">
-      <div className="buffer-values-head" aria-hidden="true">
-        Over forecast
-      </div>
+    <div className={`buffer-bars${isPast ? '' : ' is-what-if'}`}>
+      {isPast && (
+        <div className="buffer-past-head" aria-hidden="true">
+          Over forecast
+        </div>
+      )}
       <div className="buffer-key" aria-hidden="true">
-        <span style={{ left: width(1) }} className={budget < 1 ? '' : 'to-left'}>
-          Forecast
-        </span>
-        <span style={{ left: width(budget) }} className={budget < 1 || isPastEdge ? 'to-left' : ''}>
-          Budget{room >= 0.005 && ` ${signed(room)}`}
-          {isPastEdge && ' →'}
-        </span>
+        <span />
+        <div>
+          <span style={{ left: width(1) }} className={budget < 1 ? '' : 'to-left'}>
+            Forecast
+            {!isPast && (
+              <>
+                {' '}
+                <Calc of={forecastCalc}>{dollars(estimate)}</Calc>
+              </>
+            )}
+          </span>
+          <span
+            style={{ left: width(budget) }}
+            className={budget < 1 || isPastEdge ? 'to-left' : ''}
+          >
+            Budget
+            {!isPast && (
+              <>
+                {' '}
+                <Calc of={budgetSum({ amount, forecast: estimate })}>{dollars(amount)}</Calc>
+              </>
+            )}
+            {isPastEdge && ' →'}
+            <small>{hasBuffer ? `${Math.round(room * 100)}% buffer` : 'No buffer'}</small>
+          </span>
+        </div>
+        <span />
       </div>
       <ul>
-        {bars.map(({ name, over, before, after }) => (
-          <li key={name} className={over > room + 1e-6 ? 'over' : ''}>
-            <span>{name}</span>
-            <div>
-              <i style={{ width: width(Math.min(1, 1 + over)) }} />
-              <i className="extra" style={{ width: width(over) }} />
-            </div>
-            <b>
-              <Calc
-                of={overBy(
-                  isPast ? 'Actual spend' : 'Using more than planned',
-                  after,
-                  'Forecast',
-                  before,
-                  signed(over),
-                  isPast ? undefined : USING_MORE_NOTE,
+        {sections.map(({ id, title, when, bars: rows }) => [
+          title && (
+            <li key={id} className="buffer-section">
+              <b>{title}:</b> {when}
+            </li>
+          ),
+          ...rows.map((bar) => {
+            const { name, over, before, after } = bar;
+            const isOver = over > room + 1e-6;
+            // Past tests show how far spend went over; what could happen shows the whole breakdown, on the bar too.
+            const parts = isPast
+              ? overBy('Actual spend', after, 'Forecast', before, signed(over))
+              : overPlanParts(bar, amount, buffer);
+            const track = (
+              <>
+                <div>
+                  <i style={{ width: width(Math.min(1, 1 + over)) }} />
+                  <i className="extra" style={{ width: width(over) }} />
+                </div>
+                <i className="mark forecast" style={{ left: width(1) }} />
+                <i className="mark" style={{ left: width(budget) }} />
+              </>
+            );
+            return (
+              <li key={name} className={isOver ? 'over' : ''}>
+                <span>{name}</span>
+                {isPast ? (
+                  <div>{track}</div>
+                ) : (
+                  <Calc of={parts} className="buffer-track">
+                    {track}
+                  </Calc>
                 )}
-              >
-                {signed(over)}
-              </Calc>
-            </b>
-          </li>
-        ))}
+                <b>
+                  <Calc of={parts}>
+                    {isPast
+                      ? signed(over)
+                      : isOver
+                        ? `${dollarsAndCents(after - before - buffer)} over budget`
+                        : 'Within budget'}
+                  </Calc>
+                </b>
+              </li>
+            );
+          }),
+        ])}
       </ul>
-      <div className="buffer-line" aria-hidden="true">
-        <i className="forecast" style={{ left: width(1) }} />
-        <i style={{ left: width(budget) }} />
-      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { canStore } from '../../lib/storage.js';
 import { MONTH_NAMES } from '../../model/time.js';
 import { Picture } from '../pages/ForecastList.jsx';
+import Calc from './Calc.jsx';
 import { Dialog, FormButtons } from './ui.jsx';
 import { inlinePieces, readmeSections } from '../../lib/readme.js';
 import README from '../../../README.md?raw';
@@ -20,7 +21,13 @@ const dateLabel = (iso, isFull) => {
 
 const VIEWS = [
   { id: 'new', title: 'New to Claude', about: 'No usage yet' },
-  { id: 'february', title: 'Already using Claude', about: '13 months of sample usage' },
+  {
+    id: 'february',
+    title: 'Already using Claude',
+    about: 'Data as of Feb 1, 2027',
+    // It's set after January, so Q1 2027 has a month of actual spend to track.
+    note: 'The sample has 13 months of usage, through January 2027. Q1 2027 is one month in, so you can track a budget against actual spend.',
+  },
 ];
 
 export default function PrototypeBar({ openId, onView, onHome, onReset, forecasts, onGo }) {
@@ -35,10 +42,18 @@ export default function PrototypeBar({ openId, onView, onHome, onReset, forecast
         <span id="companies-label" className="companies-label">
           Sample organization
         </span>
-        {VIEWS.map(({ id, title, about }) => (
+        {VIEWS.map(({ id, title, about, note }) => (
           <button key={id} type="button" aria-pressed={id === openId} onClick={() => onView(id)}>
             {title}
-            <small>{about}</small>
+            <small>
+              {note ? (
+                <Calc of={{ lines: [], note }} quiet>
+                  {about}
+                </Calc>
+              ) : (
+                about
+              )}
+            </small>
           </button>
         ))}
       </div>

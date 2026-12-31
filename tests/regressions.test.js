@@ -5,7 +5,9 @@ import { NEW_CUSTOMER } from '../src/data/newCustomer.js';
 import { axisFor } from '../src/lib/chart.js';
 import { axisDollars, dollarLabels } from '../src/lib/format.js';
 import { sum } from '../src/lib/math.js';
+import { addNewAgent } from '../src/model/agentPlan.js';
 import { typicalUse } from '../src/model/breakdown.js';
+import { allOverPlan, usingMore } from '../src/model/bufferCheck.js';
 import { budgetParts, draftBudget, shortfall } from '../src/model/budgets.js';
 import { changesByRow, changesSoFar, removedChange, restoreEdit } from '../src/model/drivers.js';
 import { listEdits } from '../src/model/edits.js';
@@ -259,5 +261,41 @@ describe('chart labels', () => {
       const { ticks } = axisFor(most);
       expect(new Set(ticks.map(axisDollars)).size).toBe(ticks.length);
     }
+  });
+});
+
+describe('what if a group or agent goes over plan', () => {
+  const period = periodFrom(0, 3);
+  let plan = firstPlan(period, { Developers: 10, 'Everyone else': 20 });
+  plan = addNewAgent(NEW_CUSTOMER, plan, {
+    name: 'Claude Ship',
+    benchmark: 'Claude Ship',
+    tasks: 50,
+  });
+  plan = addNewAgent(NEW_CUSTOMER, plan, {
+    name: 'Claude Tag',
+    benchmark: 'Claude Tag',
+    tasks: 100,
+  });
+  const weights = periodWeights(period);
+  const estimate = totalFor(forecast(NEW_CUSTOMER, plan).total, weights);
+  const bars = usingMore(NEW_CUSTOMER, plan, weights, estimate);
+  it('splits people from agents', () => {
+    expect(
+      bars
+        .filter(({ kind }) => kind === 'people')
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual(['Developers', 'Everyone else']);
+    expect(
+      bars
+        .filter(({ kind }) => kind === 'agents')
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual(['Claude Ship', 'Claude Tag']);
+  });
+  it('adds up to the same extra spend when they all go over plan at once', () => {
+    const extra = sum(bars.map(({ after, before }) => after - before));
+    expect(allOverPlan(NEW_CUSTOMER, plan, weights) - estimate).toBeCloseTo(extra, 0);
   });
 });
